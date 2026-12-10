@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
-Route::any('payment/result/{id}', 'PaymentController@result');
+Route::any('payment/result/{id}', 'PaymentController@resultTest');
 
 Route::any('pindaan/payment/result/{id}', 'AmendmentController@result');
 

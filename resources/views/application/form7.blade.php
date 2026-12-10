@@ -1,13 +1,12 @@
 @extends('layouts.app')
-
 @push('styles')
 <style>
     * {
         font-size: 100% !important;
     }
 </style>
+<link rel="stylesheet" href="{{ asset('css/pemohon.css') }}">
 @endpush
-
 @section('content')
 <div class="container">
     <br>
@@ -22,58 +21,64 @@
                 </div>
             </div>
         </div>
-        <form class="col-12 col-md-8 offset-md-2 d-block d-md-none mb-3" action="{{ url('permohonan/' . $ref_no . '/step7/store') }}" method="post" enctype="multipart/form-data">
-            @csrf
-            <input type="hidden" name="type" value="mobile">
-            <div class="card mb-3">
-                <div class="card-header bg-primary"></div>
-                <div class="card-body">
-                    <h1 class="fw-bold mb-3">Jika anda pemilik premis (dokumen Penjanjian Jual Beli / Geran Tanah)</h1>
-                    <h1 class="fw-bold mb-3">Jika anda penyewa premis (dokumen Penjanjian Sewa)</h1>
-                    <small style="color: grey; font-size: 80% !important">Hanya muat naik muka depan dan jadual perjanjian sewa</small>
-                    <ul>
-                        <li>Pastikan tulisan & nombor jelas (tidak kabur)</li>
-                        <li>Elakkan silau/pantulan cahaya dan bayang-bayang</li>
-                    </ul>
-                    <hr>
-                    <video id="video" autoplay playsinline style="width:100%"></video>
-                    <canvas id="canvas" class="d-none"></canvas>
-                    <div class="d-grid gap-2 mt-2">
-                        <button type="button" id="capture" class="btn btn-success text-white">
-                            Tangkap Gambar
-                        </button>
-                    </div>
-                    <hr>
-                    <h5 class="fw-bold">Senarai Gambar <small class="text-muted">(Maksimum 10 gambar)</small></h5>
-                    <div id="image-list" class="row"></div>
-                </div>
-            </div>
-            <div class="d-grid gap-2">
-                <button class="btn btn-primary" id="btn-submit" type="submit">
-                    Klik untuk proses dokumen
-                </button>
-            </div>
-        </form>
-        <form class="col-12 col-md-8 offset-md-2" action="{{ url('permohonan/' . $ref_no . '/step7/store') }}" method="post" enctype="multipart/form-data">
+        <form class="col-12 col-md-8 offset-md-2 mb-3" action="{{ url('permohonan/' . $ref_no . '/step7/store') }}" method="post" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="type" value="desktop">
             <div class="card mb-3">
                 <div class="card-header bg-primary"></div>
                 <div class="card-body">
-                    <h1 class="fw-bold mb-3">Jika anda pemilik premis (dokumen Penjanjian Jual Beli / Geran Tanah)</h1>
-                    <h1 class="fw-bold mb-3">Jika anda penyewa premis (dokumen Penjanjian Sewa)</h1>
+                    <h1 class="fw-bold mb-3">Jika anda pemilik premis (dokumen Penjanjian Jual Beli / Geran Tanah), Jika anda penyewa premis (dokumen Penjanjian Sewa)</h1>
                     <small style="color: grey; font-size: 80% !important">Hanya muat naik muka depan dan jadual perjanjian sewa</small>
-                    <div class="mb-3 row">
-                        <label class="col-sm-6 col-form-label">Dokumen Pemilik / Penyewa Premis</label>
-                        <div class="col-sm-6">
-                            <input type="file" class="form-control" style="border-color: #dbdfe6; background-image: none;" name="file_agreements[]">
-                            <small style="color: grey; font-size: 80% !important">Format diterima: PDF. Saiz maks: 5MB.</small>
+                    <div class="mb-3">
+                        <div class="alert alert-info mb-2"><i class="fas fa-info-circle"></i> Sila muat naik maksimum 10 gambar atau satu fail PDF sahaja.</div>
+                        <div class="ocr-upload-btn" onclick="document.getElementById('file_agreements').click()">
+                            <i class="fas fa-file-alt"></i>
+                            <span class="upload-label">Muat Naik Dokumen <b>Pemilik / Penyewa Premis</b></span>
+                            <span class="upload-sub">JPG, PNG, WebP (maksimum 10 gambar) atau satu PDF — maksimum 5MB setiap fail</span>
                         </div>
+                        <input type="file" id="file_agreements" name="file_agreements[]" accept="image/jpeg,image/png,image/webp,application/pdf" multiple required style="display:none" onchange="validateAgreements(this)">
+                        <div id="agreementFileList" class="mt-2"></div>
                     </div>
                 </div>
             </div>
+            <div class="card mb-3">
+                <div class="card-header bg-primary"></div>
+                <div class="card-body">
+                    <h1 class="fw-bold mb-3">Dokumen Tambahan</h1>
+                    @forelse($application_documents as $application_document)
+                    <div class="mb-3">
+                        <div class="alert alert-info mb-2">
+                            <i class="fas fa-info-circle"></i>
+                            <span>Sila muat naik dokumen <b>{{ $application_document->document_name }}</b> untuk pengisian maklumat syarikat secara automatik.</span>
+                        </div>
+                        <div id="ocrUploadArea-{{ $application_document->id }}">
+                            <div class="ocr-upload-btn" onclick="document.getElementById('fileApplicationDocument-{{ $application_document->id }}').click()">
+                                <i class="fas fa-file-alt"></i>
+                                <span class="upload-label" id="uploadLabel">Muat Naik Dokumen <b>{{ $application_document->document_name }}</b></span>
+                                <span class="upload-sub">JPG, PNG, PDF — Maks 5MB</span>
+                            </div>
+                            <input type="file" id="fileApplicationDocument-{{ $application_document->id }}" name="fileApplicationDocument" accept="image/*,application/pdf" style="display:none" data-document_id="{{ $application_document->id }}" onchange="prosesOCR(this)">
+                        </div>
+                        <div id="ocrProcessing-{{ $application_document->id }}" style="display:none">
+                            <div class="ocr-processing mt-2">
+                                <div class="ocr-spinner"></div>
+                                <div class="ocr-text">Sedang memproses <b>{{ $application_document->document_name }}</b> dengan AI...</div>
+                            </div>
+                        </div>
+                        <div id="ocrResult-{{ $application_document->id }}" style="display:none">
+                            <div class="ocr-success mt-2">
+                                <i class="fas fa-check-circle"></i>
+                                <span>Maklumat <b>{{ $application_document->document_name }}</b> berjaya disemak! Sila lanjut seterusnya</span>
+                            </div>
+                        </div>
+                    </div>
+                    @empty
+                    Tiada
+                    @endforelse
+                </div>
+            </div>
             <div class="d-grid gap-2">
-                <button class="btn btn-primary" id="btn-submit" type="submit">
+                <button class="btn btn-primary btn-submit" id="btnSubmitD" type="submit">
                     Klik untuk proses dokumen
                 </button>
             </div>
@@ -239,33 +244,81 @@
                     <h1 class="fw-bold mb-3">Perniagaan</h1>
                     <div class="mb-3">
                         <h1 class="fw-bold mb-3">Kriteria Saiz Syarikat di Malaysia</h1>
-                        <table class="table table-stripped table-bordered">
-                            <tr>
-                                <td class="fw-bold">Kategori</td>
-                                <td class="fw-bold">Pembuatan</td>
-                                <td class="fw-bold">Perkhidmatan & Sektor Lain</td>
-                            </tr>
-                            <tr>
-                                <td>Mikro</td>
-                                <td>Jualan Tahunan < RM300,000 atau pekerja < 5</td>
-                                <td>Jualan Tahunan < RM300,000 atau pekerja < 5</td>
-                            </tr>
-                            <tr>
-                                <td>Kecil (Small)</td>
-                                <td>Jualan Tahunan RM300,000 - RM15 juta atau pekerja 5 - 75</td>
-                                <td>Jualan Tahunan RM300,000 - RM3 juta atau pekerja 5 - 30</td>
-                            </tr>
-                            <tr>
-                                <td>Sederhana (Medium)</td>
-                                <td>Jualan Tahunan RM15 juta - RM50 juta atau pekerja 75 - 200</td>
-                                <td>Jualan Tahunan RM3 juta - RM20 juta atau pekerja 30 - 75</td>
-                            </tr>
-                            <tr>
-                                <td>Besar (Large)</td>
-                                <td>Melebihi had PMKS</td>
-                                <td>Melebihi had PMKS</td>
-                            </tr>
-                        </table>
+                        <div class="d-none d-md-block">
+                            <table class="table table-striped table-bordered">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Kategori</th>
+                                        <th>Pembuatan</th>
+                                        <th>Perkhidmatan & Sektor Lain</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="fw-bold">Mikro</td>
+                                        <td>Jualan Tahunan &lt; RM300,000 atau pekerja &lt; 5</td>
+                                        <td>Jualan Tahunan &lt; RM300,000 atau pekerja &lt; 5</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-bold">Kecil (Small)</td>
+                                        <td>Jualan Tahunan RM300,000 - RM15 juta atau pekerja 5 - 75</td>
+                                        <td>Jualan Tahunan RM300,000 - RM3 juta atau pekerja 5 - 30</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-bold">Sederhana (Medium)</td>
+                                        <td>Jualan Tahunan RM15 juta - RM50 juta atau pekerja 75 - 200</td>
+                                        <td>Jualan Tahunan RM3 juta - RM20 juta atau pekerja 30 - 75</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-bold">Besar (Large)</td>
+                                        <td>Melebihi had PMKS</td>
+                                        <td>Melebihi had PMKS</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="d-md-none">
+                            <div class="card mb-3">
+                                <div class="card-header bg-primary text-white fw-bold">Mikro</div>
+                                <div class="card-body">
+                                    <div class="fw-bold text-primary mb-1">Pembuatan</div>
+                                    <p>Jualan Tahunan &lt; RM300,000 atau pekerja &lt; 5</p>
+                                    <hr>
+                                    <div class="fw-bold text-primary mb-1">Perkhidmatan & Sektor Lain</div>
+                                    <p class="mb-0">Jualan Tahunan &lt; RM300,000 atau pekerja &lt; 5</p>
+                                </div>
+                            </div>
+                            <div class="card mb-3">
+                                <div class="card-header bg-primary text-white fw-bold">Kecil (Small)</div>
+                                <div class="card-body">
+                                    <div class="fw-bold text-primary mb-1">Pembuatan</div>
+                                    <p>Jualan Tahunan RM300,000 - RM15 juta atau pekerja 5 - 75</p>
+                                    <hr>
+                                    <div class="fw-bold text-primary mb-1">Perkhidmatan & Sektor Lain</div>
+                                    <p class="mb-0">Jualan Tahunan RM300,000 - RM3 juta atau pekerja 5 - 30</p>
+                                </div>
+                            </div>
+                            <div class="card mb-3">
+                                <div class="card-header bg-primary text-white fw-bold">Sederhana (Medium)</div>
+                                <div class="card-body">
+                                    <div class="fw-bold text-primary mb-1">Pembuatan</div>
+                                    <p>Jualan Tahunan RM15 juta - RM50 juta atau pekerja 75 - 200</p>
+                                    <hr>
+                                    <div class="fw-bold text-primary mb-1">Perkhidmatan & Sektor Lain</div>
+                                    <p class="mb-0">Jualan Tahunan RM3 juta - RM20 juta atau pekerja 30 - 75</p>
+                                </div>
+                            </div>
+                            <div class="card mb-3">
+                                <div class="card-header bg-primary text-white fw-bold">Besar (Large)</div>
+                                <div class="card-body">
+                                    <div class="fw-bold text-primary mb-1">Pembuatan</div>
+                                    <p>Melebihi had PMKS</p>
+                                    <hr>
+                                    <div class="fw-bold text-primary mb-1">Perkhidmatan & Sektor Lain</div>
+                                    <p class="mb-0">Melebihi had PMKS</p>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <div class="mb-3 row">
                         <div class="col-sm-3 col-form-label">Saiz Syarikat <br><small class="text-secondary">(rujuk jadual di atas)</small></div>
@@ -357,33 +410,95 @@
             </div>
         </div>
         <div class="col-12 col-md-8 offset-md-2">
-            <div class="card mb-3">
+            <div class="card mb-3 border-0 shadow-sm">
                 <div class="card-header bg-primary s4-header"></div>
-                <div class="card-body">
-                    <h1 class="fw-bold mb-3">Perlesenan</h1>
-                    <div class="mb-3 row">
-                        <div class="col-sm-3 col-form-label">Butir-Butiran Lesen</div>
-                        <div class="col-sm-9">
-                            @php $x = 1; $total_price = 0; @endphp
-                            @foreach($application_licenses as $application_license)
-                            @php $license = App\Models\License::find($application_license->license_id); @endphp
-                            {{ $license->activity_desc }} {{ (!empty($license->activity)) ? '(' . $license->activity . ')' : '' }} {{ (!empty($license->size)) ? '(' . $license->size . ')' : '' }}
-                            <br>
-                            <b>RM {{ $license->amount }}</b>
-                            <br>
-                            @endforeach
-                        </div>
+                <div class="card-body p-3 p-md-4">
+                    <h4 class="fw-bold mb-4">Perlesenan</h4>
+                    @php $total_license = 0; $total_cagaran = 0; $total_sign = 0; @endphp
+                    <div class="mb-4">
+                        <h5 class="fw-bold mb-3"><i class="fas fa-file-alt text-primary me-2"></i>Butir-Butiran Lesen</h5>
+                        @forelse($application_licenses as $application_license)
+                            @php
+                                $license = App\Models\License::find($application_license->license_id);
+                            @endphp
+                            @if($license)
+                                @php
+                                    $total_license += $license->amount;
+                                    $total_cagaran += $license->cagaran_amount;
+                                @endphp
+                                <div class="border rounded-3 p-3 mb-2 bg-light">
+                                    <div class="fw-semibold mb-2">{{ $license->activity_desc }}</div>
+                                    @if(!empty($license->activity) || !empty($license->size))
+                                        <div class="d-flex flex-wrap gap-2 mb-3">
+                                            @if(!empty($license->activity))
+                                                <span class="badge bg-white text-dark border fw-normal">{{ $license->activity }}</span>
+                                            @endif
+                                            @if(!empty($license->size))
+                                                <span class="badge bg-white text-dark border fw-normal">{{ $license->size }}</span>
+                                            @endif
+                                        </div>
+                                    @endif
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="text-muted small">Fi Lesen</span>
+                                        <span class="fw-bold text-primary">RM {{ number_format($license->amount, 2) }}</span>
+                                    </div>
+                                    @if($license->cagaran_amount > 0)
+                                        <hr class="my-2">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span class="text-muted small">Cagaran</span>
+                                            <span class="fw-bold">RM {{ number_format($license->cagaran_amount, 2) }}</span>
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
+                        @empty
+                            <div class="text-muted small">Tiada butiran lesen.</div>
+                        @endforelse
                     </div>
-                    <div class="mb-3 row">
-                        <div class="col-sm-3 col-form-label">Papan Tanda</div>
-                        <div class="col-sm-9">
-                            @php $x = 1; $total_price = 0; @endphp
-                            @foreach($store_signs as $store_sign)
-                            {{ 'Saiz ' . $store_sign->size . ' meter persegi '}} {{ ($store_sign->double_side) ? '(2 muka)' : '' }}
-                            <br>
-                            <b>RM {{ $store_sign->price }}</b>
-                            <br>
-                            @endforeach
+                    <div class="mb-4">
+                        <h5 class="fw-bold mb-3"><i class="fas fa-sign text-primary me-2"></i>Papan Tanda</h5>
+                        @forelse($store_signs as $store_sign)
+                            @php $total_sign += $store_sign->price; @endphp
+                            <div class="border rounded-3 p-3 mb-2 bg-light">
+                                <div class="d-flex justify-content-between align-items-start gap-3">
+                                    <div>
+                                        <div class="fw-semibold mb-1">Papan Tanda Perniagaan</div>
+                                        <div class="text-muted small">Saiz {{ $store_sign->size }} meter persegi</div>
+                                        @if($store_sign->double_side)
+                                            <span class="badge bg-white text-dark border fw-normal mt-2">2 Muka</span>
+                                        @endif
+                                    </div>
+                                    <div class="fw-bold text-primary text-nowrap">RM {{ number_format($store_sign->price, 2) }}</div>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="text-muted small">Tiada papan tanda.</div>
+                        @endforelse
+                    </div>
+                    <div class="border rounded-3 p-3 p-md-4">
+                        <h5 class="fw-bold mb-3">Ringkasan Bayaran</h5>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Jumlah Fi Lesen</span>
+                            <span class="fw-semibold">RM {{ number_format($total_license, 2) }}</span>
+                        </div>
+                        @if($total_cagaran > 0)
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="text-muted">Jumlah Cagaran</span>
+                                <span class="fw-semibold">RM {{ number_format($total_cagaran, 2) }}</span>
+                            </div>
+                        @endif
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Jumlah Papan Tanda</span>
+                            <span class="fw-semibold">RM {{ number_format($total_sign, 2) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Jumlah Fi Proses</span>
+                            <span class="fw-semibold">RM {{ number_format($fee, 2) }}</span>
+                        </div>
+                        <hr>
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <span class="fw-bold">Jumlah Keseluruhan</span>
+                            <span class="fw-bold text-primary fs-5 text-nowrap">RM {{ number_format($total_license + $total_cagaran + $total_sign + $fee, 2) }}</span>
                         </div>
                     </div>
                 </div>
@@ -400,88 +515,77 @@
     @endif
 </div>
 @endsection
-
 @push('scripts')
 <script>
-    const video = document.getElementById('video');
-    const canvas = document.getElementById('canvas');
-    const imageList = document.getElementById('image-list');
-
-    let images = []; // store base64 images
-    const MAX_IMAGES = 10;
-
-    // CAMERA INIT
-    navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-        audio: false
-    })
-    .then(stream => {
-        video.srcObject = stream;
-    })
-    .catch(err => {
-        console.error("Camera error:", err);
-    });
-
-    // CAPTURE IMAGE
-    document.getElementById('capture').addEventListener('click', () => {
-
-        if (images.length >= MAX_IMAGES) {
-            Swal.fire({
-                icon: 'warning',
-                text: 'Maksimum 10 gambar sahaja'
-            });
+    @if(count($application_documents) > 0)
+    $('#btnSubmitD').prop('disabled', true);
+    @endif
+    function validateAgreements(input) {
+        const files = Array.from(input.files);
+        const fileList = document.getElementById('agreementFileList');
+        const maxSize = 5 * 1024 * 1024;
+        const allowedImages = ['image/jpeg', 'image/png', 'image/webp'];
+        const pdfFiles = files.filter(file => file.type === 'application/pdf');
+        fileList.innerHTML = '';
+        if (!files.length) return;
+        let error = '';
+        if (files.some(file => !allowedImages.includes(file.type) && file.type !== 'application/pdf')) error = 'Hanya JPG, PNG, WebP atau PDF dibenarkan.';
+        else if (files.some(file => file.size > maxSize)) error = 'Saiz setiap fail maksimum 5MB.';
+        else if (pdfFiles.length && files.length !== 1) error = 'Hanya satu PDF dibenarkan dan tidak boleh dicampur dengan gambar.';
+        else if (files.length > 10) error = 'Maksimum 10 gambar sahaja.';
+        if (error) {
+            input.value = '';
+            TOAST.error(error);
             return;
-        } else {
-            Swal.fire({
-                icon: 'success',
-                text: 'Gambar Ditangkap',
-                timer: 1200,
-                showConfirmButton: false
-            });
         }
-
-        const ctx = canvas.getContext('2d');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        ctx.drawImage(video, 0, 0);
-
-        const imageData = canvas.toDataURL('image/png');
-
-        images.push(imageData);
-
-        renderImages();
-    });
-
-    // RENDER IMAGE LIST
-    function renderImages() {
-        imageList.innerHTML = '';
-
-        images.forEach((img, index) => {
-
-            let col = document.createElement('div');
-            col.className = 'col-6 mb-3';
-
-            col.innerHTML = `
-                <div class="card">
-                    <img src="${img}" class="img-fluid">
-                    <div class="card-body p-2 text-center">
-                        <button type="button" class="btn btn-danger rounded pill text-white btn-sm" onclick="removeImage(${index})">
-                            Padam <svg class="nav-icon" style="height: 14px; width: 14px"><use xlink:href="{{ asset('coreui/vendors/@coreui/icons/svg/free.svg#cil-x-circle') }}"></use></svg>
-                        </button>
-                    </div>
-                </div>
-
-                <input type="hidden" name="file_agreements[]" value="${img}">
-            `;
-
-            imageList.appendChild(col);
+        files.forEach(file => {
+            const item = document.createElement('div');
+            item.className = 'alert alert-success py-2 mb-2';
+            item.textContent = file.name;
+            fileList.appendChild(item);
         });
     }
-
-    // REMOVE IMAGE
-    function removeImage(index) {
-        images.splice(index, 1);
-        renderImages();
+    const agreementForm = document.getElementById('file_agreements')?.closest('form');
+    if (agreementForm) agreementForm.addEventListener('submit', function(event) {
+        const input = document.getElementById('file_agreements');
+        validateAgreements(input);
+        if (!input.files.length) {
+            event.preventDefault();
+            TOAST.error('Sila muat naik dokumen Pemilik / Penyewa Premis.');
+        }
+    });
+    async function prosesOCR(input) {
+        const document_id = input.dataset.document_id;
+        document.getElementById('ocrUploadArea-' + document_id).style.display = 'none';
+        document.getElementById('ocrProcessing-' + document_id).style.display = 'block';
+        try {
+            var formData = new FormData();
+            formData.append('fileApplicationDocument', input.files[0]);
+            formData.append('document_id', input.dataset.document_id);
+            const data = await $.ajax({
+                url: "{{ url('/permohonan/' . $ref_no . '/processDocument') }}",
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+            });
+            if (data.status == 'success') {
+                document.getElementById('ocrProcessing-' + document_id).style.display = 'none';
+                document.getElementById('ocrResult-' + document_id).style.display = 'block';
+                $('#btnSubmitD').prop('disabled', false);
+            } else {
+                document.getElementById('ocrProcessing-' + document_id).style.display = 'none';
+                document.getElementById('ocrUploadArea-' + document_id).style.display = 'block';
+                input.value = '';
+                TOAST.error(data.message || 'Pemeriksaan gagal, sila cuba lagi.');
+            }
+        } catch(e) {
+            document.getElementById('ocrProcessing-' + document_id).style.display = 'none';
+            document.getElementById('ocrUploadArea-' + document_id).style.display = 'block';
+            input.value = '';
+            TOAST.error('Pemeriksaan gagal, sila cuba lagi.');
+        }
     }
 </script>
 @endpush

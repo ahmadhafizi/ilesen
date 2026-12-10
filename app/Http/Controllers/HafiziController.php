@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Address;
+use App\Models\ApplicationDocument;
 use App\Models\ComplianceRisk;
+use App\Models\License;
 use App\Models\User;
 use App\Models\UserOfficer;
 use Illuminate\Http\Request;
@@ -890,6 +892,72 @@ class HafiziController extends Controller
             $address->zone = $suggested_zone['kod_zone'];
             $address->code = $suggested_zone['kod_jalan'];
             $address->save();
+        }
+    }
+
+    public function activateRestoren()
+    {
+        $licenses = License::whereIn('activity_code', ['26-006-01', '26-006-02', '26-006-03'])->get();
+        foreach ($licenses as $license) {
+            $license->is_active      = 1;
+            $license->cagaran_amount = $license->amount;
+            $license->save();
+
+            $application_document                = new ApplicationDocument;
+            $application_document->license_id    = $license->id;
+            $application_document->document_code = 'FOSIM';
+            $application_document->document_name = 'FOSIM';
+            $application_document->document_desc = 'Food Safety Information System of Malaysia';
+            $application_document->prompt_ai     = "You are an AI document verification system specializing in Malaysian FOSIM (Food Safety Information System of Malaysia) food premises registration certificates.
+            Examine ALL pages and images of the uploaded PDF and determine whether it is a genuine-looking official Certificate of Registration for Food Premises issued by the Ministry of Health Malaysia (Kementerian Kesihatan Malaysia).
+
+            ### 1. Document Verification
+
+            Look for indicators such as:
+
+            - Ministry of Health Malaysia / Kementerian Kesihatan Malaysia.
+            - Food Safety and Quality Programme / Program Keselamatan dan Kualiti Makanan.
+            - Certificate of Registration for Food Premises / Perakuan Pendaftaran Premis Makanan.
+            - Food Act 1983 / Akta Makanan 1983.
+            - Food Hygiene Regulations 2009 / Peraturan-Peraturan Kebersihan Makanan 2009.
+            - Official Malaysian Coat of Arms.
+            - FOSIM registration number.
+            - Registration details, QR code, and official document formatting.
+
+            IMPORTANT:
+            - Accept both Bahasa Malaysia and English versions.
+            - Do not require an exact document layout or specific logo placement.
+            - A QR code is not mandatory.
+            - Minor differences in formatting, document versions or wording should not cause rejection.
+            - Examine the overall document appearance and contents rather than relying on a single indicator.
+            - Do not reject a document simply because some text is unclear or missing.
+            - Distinguish actual food premises registration certificates from unrelated Ministry of Health documents.
+
+            ### 2. Verification Decision
+
+            Determine whether the document is reasonably identifiable as an official Malaysian food premises registration certificate.
+
+            - Return true if the document contains sufficient indicators to establish that it is a FOSIM food premises registration certificate.
+            - Return false if it is unrelated, unrecognized, or lacks sufficient evidence to identify it as a FOSIM registration certificate.
+
+            Do not extract any personal, business, address or registration information.
+
+            ### 3. Required JSON Output
+
+            Return ONLY valid JSON without explanations or Markdown.
+
+            {
+                'is_legit_document': true
+            }
+
+            If the document is not a valid FOSIM registration document, return:
+
+            {
+                'is_legit_document': false
+            }";
+            $application_document->is_required = 1;
+            $application_document->is_active   = 1;
+            $application_document->save();
         }
     }
 }

@@ -102,10 +102,6 @@
         <!-- CoreUI and necessary plugins-->
         <script src="{{ asset('coreui/vendors/@coreui/coreui-pro/js/coreui.bundle.min.js') }}"></script>
         <script src="{{ asset('coreui/vendors/simplebar/js/simplebar.min.js') }}"></script>
-        <script src="{{ asset('coreui/vendors/i18next/js/i18next.min.js') }}"></script>
-        <script src="{{ asset('coreui/vendors/i18next-http-backend/js/i18nextHttpBackend.js') }}"></script>
-        <script src="{{ asset('coreui/vendors/i18next-browser-languagedetector/js/i18nextBrowserLanguageDetector.js') }}"></script>
-        <script src="{{ asset('coreui/js/i18next.js') }}"></script>
         <!-- Plugins and scripts required by this view-->
         <script src="{{ asset('coreui/vendors/chart.js/js/chart.umd.js') }}"></script>
         <script src="{{ asset('coreui/vendors/@coreui/chartjs/js/coreui-chartjs.js') }}"></script>
@@ -113,6 +109,9 @@
         <script src="{{ asset('coreui/js/main.js') }}"></script>
         <link rel="stylesheet" href="{{ asset('fontawesome/css/all.min.css') }}">
         <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
 
         <script>
             var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
@@ -151,6 +150,12 @@
                     timer: 3000
                 });
             @endif
+            window.TOAST = {
+                success: (message, title = '') => toastr.success(message, title),
+                error: (message, title = '') => toastr.error(message, title),
+                warning: (message, title = '') => toastr.warning(message, title),
+                info: (message, title = '') => toastr.info(message, title)
+            };
         </script>
         @php
             Session::forget('icon');

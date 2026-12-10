@@ -41,6 +41,13 @@
                                 <td>Caj Lesen Premis</td>
                                 <td class="text-end">{{ number_format($license_price, 2) }}</td>
                             </tr>
+                            @if(!empty($cagaran_price))
+                            <tr>
+                                <td>1.1</td>
+                                <td>Cagaran</td>
+                                <td class="text-end">{{ number_format($cagaran_price, 2) }}</td>
+                            </tr>
+                            @endif
                             <tr>
                                 <td>2</td>
                                 <td>Papan Tanda Iklan</td>

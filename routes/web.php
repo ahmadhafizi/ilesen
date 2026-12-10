@@ -38,6 +38,7 @@ Route::get('permohonan/{id}/step8', 'ApplicationController@step8');
 Route::post('permohonan/{id}/step8/store', 'ApplicationController@step8submit');
 Route::get('permohonan/{id}/step9', 'ApplicationController@step9');
 Route::post('permohonan/{id}/step9/store', 'ApplicationController@step9submit');
+Route::post('permohonan/{id}/processDocument', 'ApplicationController@processDocument');
 
 Route::get('license/select', 'LicenseController@select');
 Route::get('license/delete/{id}', 'LicenseController@delete');
@@ -47,11 +48,12 @@ Route::get('ssm/delete/{id}', 'SSMController@delete');
 Route::get('ic/delete/{id}', 'ICController@delete');
 
 Route::get('/payment/checkout/{id}', 'PaymentController@checkout');
-Route::post('/payment/proceed/{id}', 'PaymentController@proceed');
+Route::post('/payment/proceed/{id}', 'PaymentController@proceedTest');
 Route::any('payment/callback/{id}', 'PaymentController@callback');
 
 Route::get('certificate/{id}', 'CertificateController@index');
 Route::get('certificate/detail/{id}', 'CertificateController@detail');
+Route::get('receipt/{id}', 'CertificateController@receipt');
 Route::get('sendUpdatedCertificate/{id}', 'PaymentController@sendUpdatedCertificate');
 Route::get('sendUpdatedPermit/{id}', 'PaymentController@sendUpdatedPermit');
 
@@ -281,5 +283,6 @@ Route::get('hafizi/activateLicense', 'Hafizi1Controller@activateLicense');
 Route::get('hafizi/dataRenew', 'Hafizi2Controller@dataRenew');
 Route::get('hafizi/promoteRenew', 'Hafizi3Controller@promoteRenew');
 Route::get('hafizi/createUser', 'HafiziController@createUser');
+Route::get('hafizi/activateRestoren', 'HafiziController@activateRestoren');
 
 Auth::routes();

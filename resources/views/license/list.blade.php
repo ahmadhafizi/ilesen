@@ -33,7 +33,6 @@
     $(document).ready(function () {
 
         $('.license-checkbox').on('change', function () {
-            console.log('bruh');
             let index = $(this).data('index');
             let sizeInput = $('.size-input[data-index="' + index + '"]');
 
@@ -44,7 +43,6 @@
             }
         });
 
-        // ✅ Handle pre-checked (important if old form data exists)
         $('.license-checkbox:checked').each(function () {
             let index = $(this).data('index');
             $('.size-input[data-index="' + index + '"]').prop('disabled', false);

@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Address;
 use App\Models\Application;
+use App\Models\ApplicationDocument;
 use App\Models\ApplicationLicense;
 use App\Models\FileAgreement;
+use App\Models\FileApplicationDocument;
 use App\Models\FileIC;
 use App\Models\FileSSM;
 use App\Models\FillingAssistance;
@@ -917,7 +919,6 @@ class ApplicationController extends Controller
                     throw new Exception('Couldn’t verify the file as an SSM file.');
                 }
 
-                // clean json
                 $data_ssm = preg_replace('/^```json|```$/', '', $data_ssm);
                 $data_ssm = json_decode(trim($data_ssm), true);
 
@@ -925,11 +926,6 @@ class ApplicationController extends Controller
                     throw new Exception('Couldn’t verify the file as an SSM file.');
                 }
 
-                /**
-                 * =====================================================
-                 * ✅ STEP 5: SAVE DB
-                 * =====================================================
-                 */
                 $ssm                         = new FileSSM;
                 $ssm->application_id         = $application->id;
                 $ssm->file_path_array        = json_encode($file_path_array);
@@ -1039,7 +1035,19 @@ class ApplicationController extends Controller
         if (!empty($store_signs)) {
             $data['store_signs'] = $store_signs;
         }
+        $license_id_array      = ApplicationLicense::where('application_id', $application->id)->pluck('license_id');
+        $application_documents = ApplicationDocument::whereIn('license_id', $license_id_array)->where('is_active', 1)->get();
+        if (!empty($application_documents)) {
+            $data['application_documents'] = $application_documents;
+        }
+        $address = Address::where('application_id', $application->id)->where('type', 'business')->first();
+        if ($address->location == 'KOMERSIAL') {
+            $fee = 50;
+        } else {
+            $fee = 100;
+        }
         $data['ref_no'] = $ref_no;
+        $data['fee']    = $fee;
         return view('application.form7')->with($data);
     }
 
@@ -1209,12 +1217,18 @@ class ApplicationController extends Controller
         $store_sign_price     = 0.00;
         $license_price        = 0.00;
         $total_price          = 0.00;
+        $cagaran_price        = 0.00;
         $application_licenses = ApplicationLicense::where('application_id', $application->id)->get();
         if (!empty($application_licenses)) {
             $data['application_licenses'] = $application_licenses;
             foreach ($application_licenses as $application_license) {
                 $license       = License::find($application_license->license_id);
                 $license_price = $license_price + $license->amount;
+
+                if ($license->cagaran_amount > 0) {
+                    $cagaran_price         = $cagaran_price + $license->cagaran_amount;
+                    $data['cagaran_price'] = $cagaran_price;
+                }
             }
         }
         $store_signs = StoreSign::where('application_id', $application->id)->get();
@@ -1231,7 +1245,7 @@ class ApplicationController extends Controller
             $fee = 100;
         }
 
-        $total_price              = $license_price + $store_sign_price + $fee;
+        $total_price              = $license_price + $store_sign_price + $cagaran_price + $fee;
         $application->total_price = $total_price;
         $application->save();
         $data['license_price']    = $license_price;
@@ -1252,5 +1266,132 @@ class ApplicationController extends Controller
         $application->payment_status = 'pending';
         $application->save();
         return redirect('payment/checkout/' . $ref_no);
+    }
+
+    public function processDocument(Request $request, $ref_no)
+    {
+        $document_id          = $request->input('document_id');
+        $application_document = ApplicationDocument::find($document_id);
+
+        $application = Application::where('ref_no', $ref_no)->first();
+        if (empty($application)) {
+            abort(404);
+        }
+
+        $apiKey          = config('app.chatgpt_api_key');
+        $endpoint        = config('app.chatgpt_endpoint');
+        $model           = config('app.chatgpt_model');
+        $file_path_array = [];
+        $pdfPath         = null;
+        DB::beginTransaction();
+        try {
+            if (!$request->hasFile('fileApplicationDocument')) {
+                throw new Exception('No file was found');
+            }
+            $file = $request->file('fileApplicationDocument');
+            if (strtolower($file->getClientOriginalExtension()) != 'pdf') {
+                $images            = [];
+                $file_document     = $request->fileApplicationDocument;
+                $name              = random_str(5) . time() . '-file-' . $application_document->document_code . '.png';
+                $path              = $file_document->storeAs('application_document', $name, 'public');
+                $full              = Storage::disk('public')->path($path);
+                $file_path_array[] = $path;
+                $data              = file_get_contents($full);
+                $base64            = 'data:image/png;base64,' . base64_encode($data);
+                $images[]          = $base64;
+                $pdf               = Pdf::loadView('pdf.application-doc-images', [
+                    'images' => $images,
+                ])->setPaper('a4', 'portrait');
+                $pdf->setOptions([
+                    'isRemoteEnabled' => true,
+                ]);
+                $pdfName = 'combined_' . random_str(5) . time() . '-file-' . $application_document->document_code . '.pdf';
+                $pdfPath = storage_path('app/public/application_document/' . $pdfName);
+                $pdf->save($pdfPath);
+            } else {
+                $file_document     = $request->fileApplicationDocument;
+                $ext               = $file_document->getClientOriginalExtension();
+                $name              = random_str(5) . strtotime("now") . '-file-' . $application_document->document_code . '.' . $ext;
+                $path              = $file_document->storeAs('application_document', $name, 'public');
+                $full              = Storage::disk('public')->path($path);
+                $file_path_array[] = $path;
+                if (!$pdfPath) {
+                    $pdfPath = $full;
+                }
+            }
+
+            $uploadResponse = Http::withHeaders([
+                'Authorization' => 'Bearer ' . $apiKey,
+            ])->attach(
+                'file',
+                fopen($pdfPath, 'r'),
+                basename($pdfPath)
+            )->post('https://api.openai.com/v1/files', [
+                'purpose' => 'assistants',
+            ]);
+
+            if (!$uploadResponse->successful()) {
+                throw new Exception('Failed to upload PDF to OpenAI.');
+            }
+            $response_file_upload = $uploadResponse->json()['id'];
+            $prompt               = $application_document->prompt_ai;
+
+            $content = [
+                [
+                    'type'    => 'input_file',
+                    'file_id' => $response_file_upload,
+                ],
+                [
+                    "type" => "input_text",
+                    "text" => $prompt,
+                ],
+            ];
+
+            $response_pdf_input = Http::withHeaders([
+                'Authorization' => 'Bearer ' . $apiKey,
+                'Content-Type'  => 'application/json',
+            ])->post('https://api.openai.com/v1/responses', [
+                'model' => $model,
+                'input' => [
+                    [
+                        'role'    => 'user',
+                        'content' => $content,
+                    ],
+                ],
+            ]);
+
+            if (!$response_pdf_input->successful()) {
+                throw new Exception('AI analysis failed: ' . json_encode($response_pdf_input->json()));
+            }
+
+            $response_json  = $response_pdf_input->json();
+            $data_document1 = $response_json['output'][0]['content'][0]['text'] ?? null;
+
+            $data_document1 = preg_replace('/^```json|```$/', '', $data_document1);
+            $data_document1 = json_decode(trim($data_document1), true);
+
+            if (!$data_document1 || $data_document1['is_legit_document'] == false) {
+                throw new Exception('Couldn’t verify the file as legit file.');
+            }
+
+            $file_application_document = FileApplicationDocument::where('application_id', $application->id)->where('application_document_id', $application_document->id)->first();
+            if (empty($file_application_document)) {
+                $file_application_document                          = new FileApplicationDocument;
+                $file_application_document->application_id          = $application->id;
+                $file_application_document->application_document_id = $application_document->id;
+            }
+            $file_application_document->json_file_path = json_encode($file_path_array);
+            $file_application_document->save();
+            $data_document['status']  = 'success';
+            $data_document['message'] = 'berjaya baca dokumen';
+            DB::commit();
+            return $data_document;
+        } catch (Exception $ex) {
+            DB::rollback();
+            \Log::info($ex->getMessage());
+            $data_document['status']  = 'failed';
+            $data_document['message'] = $ex->getMessage();
+            return $data_document;
+        }
     }
 }
