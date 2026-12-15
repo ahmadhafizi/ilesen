@@ -2,11 +2,19 @@
 Hi {{ $name }},
 <br>
 <br>
-Tahniah. Anda telah selesai membuat bayaran. Mesej ini besertakan dengan link untuk Sijil Lesen Perniagaan Sementara anda.
+Tahniah! Anda telah berjaya menyelesaikan pembayaran.
+<br>
+Bersama-sama ini disertakan pautan untuk memuat turun Sijil Lesen Perniagaan Sementara dan Resit Pembayaran anda.
+<br>
 <br>
 Link Sijil Lesen Perniagaan Sementara :
 <br>
 🔗 {{ $link }}
+<br>
+<br>
+Link Resit Pembayaran :
+<br>
+🔗 {{ $link_receipt }}
 <br>
 <br>
 Terima kasih

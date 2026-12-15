@@ -22,6 +22,12 @@
                                 <td>Caj Lesen Premis</td>
                                 <td class="text-end"><h4>RM{{ $license_price }}</h4></td>
                             </tr>
+                            @if(!empty($cagaran_price))
+                            <tr>
+                                <td>Cagaran</td>
+                                <td class="text-end"><h4>RM{{ $cagaran_price }}</h4></td>
+                            </tr>
+                            @endif
                             <tr>
                                 <td>Papan Tanda Iklan</td>
                                 <td class="text-end"><h4>RM{{ $store_sign_price }}</h4></td>

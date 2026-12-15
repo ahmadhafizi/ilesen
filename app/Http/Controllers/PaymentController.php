@@ -42,12 +42,17 @@ class PaymentController extends Controller
         $store_sign_price     = 0.00;
         $license_price        = 0.00;
         $total_price          = 0.00;
+        $cagaran_price        = 0.00;
         $application_licenses = ApplicationLicense::where('application_id', $application->id)->get();
         if (!empty($application_licenses)) {
             $data['application_licenses'] = $application_licenses;
             foreach ($application_licenses as $application_license) {
                 $license       = License::find($application_license->license_id);
                 $license_price = $license_price + $license->amount;
+                if ($license->cagaran_amount > 0) {
+                    $cagaran_price         = $cagaran_price + $license->cagaran_amount;
+                    $data['cagaran_price'] = $cagaran_price;
+                }
             }
         }
         $store_signs = StoreSign::where('application_id', $application->id)->get();
@@ -63,7 +68,7 @@ class PaymentController extends Controller
         } else {
             $fee = 100;
         }
-        $total_price = $license_price + $store_sign_price + $fee;
+        $total_price = $license_price + $store_sign_price + $cagaran_price + $fee;
 
         // if ($application->id == 5789 || $application->id == 5084 || $application->id == 5726) {
         //     $total_price    = $total_price - 100;
@@ -288,17 +293,19 @@ class PaymentController extends Controller
                         $token  = config('app.twilio_token');
                         $twilio = new Twilio($sid, $token);
 
-                        $link      = url('/') . '/certificate' . '/' . $application->ref_no;
-                        $requestor = Requestor::where('application_id', $application->id)->first();
+                        $link         = url('/') . '/certificate' . '/' . $application->ref_no;
+                        $link_receipt = url('/') . '/receipt' . '/' . $payment->ref_no;
+                        $requestor    = Requestor::where('application_id', $application->id)->first();
                         if (!empty($requestor->phone)) {
                             $message = $twilio->messages
                                 ->create("whatsapp:" . $requestor->phone, // to
                                     array(
                                         "from"             => "whatsapp:+60393880470", // from
-                                        "contentSid"       => "HXfcfc4495466aceac676e923fc57d3988",
+                                        "contentSid"       => "HX211e089a71063862bd136a84ad221fbb",
                                         "contentVariables" => '{
                                             "1":"' . $requestor->name . '",
-                                            "2":"' . $link . '"
+                                            "2":"' . $link . '",
+                                            "3":"' . $link_receipt . '"
                                     }',
                                         "body"             => "Your Message",
                                     )
@@ -306,10 +313,11 @@ class PaymentController extends Controller
                         }
                         if (!empty($requestor->email)) {
                             $content1 = [
-                                'subject' => 'MPS iLESEN',
-                                'name'    => $requestor->name,
-                                'link'    => $link,
-                                'sendTo'  => 'mail',
+                                'subject'      => 'MPS iLESEN',
+                                'name'         => $requestor->name,
+                                'link'         => $link,
+                                'link_receipt' => $link_receipt,
+                                'sendTo'       => 'mail',
                             ];
                             $requestor->notify(new SendCertificate($content1));
                         }
@@ -319,10 +327,11 @@ class PaymentController extends Controller
                                 ->create("whatsapp:" . $representative->phone, // to
                                     array(
                                         "from"             => "whatsapp:+60393880470", // from
-                                        "contentSid"       => "HXfcfc4495466aceac676e923fc57d3988",
+                                        "contentSid"       => "HX211e089a71063862bd136a84ad221fbb",
                                         "contentVariables" => '{
                                             "1":"' . $representative->name . '",
-                                            "2":"' . $link . '"
+                                            "2":"' . $link . '",
+                                            "3":"' . $link_receipt . '"
                                     }',
                                         "body"             => "Your Message",
                                     )
@@ -330,10 +339,11 @@ class PaymentController extends Controller
                         }
                         if (!empty($representative->email)) {
                             $content2 = [
-                                'subject' => 'MPS iLESEN',
-                                'name'    => $representative->name,
-                                'link'    => $link,
-                                'sendTo'  => 'mail',
+                                'subject'      => 'MPS iLESEN',
+                                'name'         => $representative->name,
+                                'link'         => $link,
+                                'link_receipt' => $link_receipt,
+                                'sendTo'       => 'mail',
                             ];
                             $representative->notify(new SendCertificate($content2));
                         }
@@ -895,17 +905,19 @@ class PaymentController extends Controller
                     $token  = config('app.twilio_token');
                     $twilio = new Twilio($sid, $token);
 
-                    $link      = url('/') . '/certificate' . '/' . $application->ref_no;
-                    $requestor = Requestor::where('application_id', $application->id)->first();
+                    $link         = url('/') . '/certificate' . '/' . $application->ref_no;
+                    $link_receipt = url('/') . '/receipt' . '/' . $payment->ref_no;
+                    $requestor    = Requestor::where('application_id', $application->id)->first();
                     if (!empty($requestor->phone)) {
                         $message = $twilio->messages
                             ->create("whatsapp:" . $requestor->phone, // to
                                 array(
                                     "from"             => "whatsapp:+60393880470", // from
-                                    "contentSid"       => "HXfcfc4495466aceac676e923fc57d3988",
+                                    "contentSid"       => "HX211e089a71063862bd136a84ad221fbb",
                                     "contentVariables" => '{
                                             "1":"' . $requestor->name . '",
-                                            "2":"' . $link . '"
+                                            "2":"' . $link . '",
+                                            "3":"' . $link_receipt . '"
                                     }',
                                     "body"             => "Your Message",
                                 )

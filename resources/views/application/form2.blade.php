@@ -5,6 +5,10 @@
     * {
         font-size: 100% !important;
     }
+    .select2-search__field {
+        background-color: white;
+        color: black;
+    }
 </style>
 @endpush
 
@@ -79,9 +83,22 @@
                                     </td>
                                     <td class="text-end">{{ $license->amount }}</td>
                                 </tr>
+                                @if($license->cagaran_amount > 0)
                                 @php
-                                $i++;
-                                $total_amount = $total_amount + $license->amount;
+                                    $i++;
+                                    $total_amount = $total_amount + $license->cagaran_amount;
+                                @endphp
+                                <tr>
+                                    <td>{{ $i }}</td>
+                                    <td>
+                                        Cagaran
+                                    </td>
+                                    <td class="text-end">{{ $license->cagaran_amount }}</td>
+                                </tr>
+                                @endif
+                                @php
+                                    $i++;
+                                    $total_amount = $total_amount + $license->amount;
                                 @endphp
                             @endforeach
                             <tr class="table-success">

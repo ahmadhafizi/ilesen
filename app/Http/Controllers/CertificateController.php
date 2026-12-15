@@ -262,4 +262,59 @@ class CertificateController extends Controller
         // return view('permit.certificate.index')->with($data);
         return DomPDF::loadView('permit.certificate.index', $data)->setPaper('a4', 'portrait')->stream();
     }
+
+    public function receipt(Request $request, $payment_ref_no)
+    {
+        $payment = Payment::where('ref_no', $payment_ref_no)->where('status', 1)->first();
+        if (empty($payment)) {
+            abort(404);
+        }
+        $application = Application::find($payment->application_id);
+        if (empty($application)) {
+            abort(404);
+        }
+        $store_sign_price     = 0.00;
+        $license_price        = 0.00;
+        $total_price          = 0.00;
+        $cagaran_price        = 0.00;
+        $application_licenses = ApplicationLicense::where('application_id', $application->id)->get();
+        if (!empty($application_licenses)) {
+            $data['application_licenses'] = $application_licenses;
+            foreach ($application_licenses as $application_license) {
+                $license       = License::find($application_license->license_id);
+                $license_price = $license_price + $license->amount;
+                if ($license->cagaran_amount > 0) {
+                    $cagaran_price         = $cagaran_price + $license->cagaran_amount;
+                    $data['cagaran_price'] = $cagaran_price;
+                }
+            }
+        }
+        $store_signs = StoreSign::where('application_id', $application->id)->get();
+        if (!empty($store_signs)) {
+            $data['store_signs'] = $store_signs;
+            foreach ($store_signs as $store_sign) {
+                $store_sign_price = $store_sign_price + $store_sign->price;
+            }
+        }
+        $requestor = Requestor::where('application_id', $application->id)->first();
+        if (!empty($requestor)) {
+            $data['requestor'] = $requestor;
+        }
+        $business_address = Address::where('application_id', $application->id)->first();
+        if ($business_address->location == 'KOMERSIAL') {
+            $fee = 50;
+        } else {
+            $fee = 100;
+        }
+        $total_price              = $license_price + $store_sign_price + $cagaran_price + $fee;
+        $data['application']      = $application;
+        $data['payment']          = $payment;
+        $data['address']          = $business_address;
+        $data['license_price']    = $license_price;
+        $data['store_sign_price'] = $store_sign_price;
+        $data['total_price']      = $total_price;
+        $data['fee']              = $fee;
+        // return view('certificate.receipt')->with($data);
+        return DomPDF::loadView('certificate.receipt', $data)->setPaper('a4', 'portrait')->stream();
+    }
 }
