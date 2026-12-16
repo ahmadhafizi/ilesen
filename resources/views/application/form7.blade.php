@@ -21,23 +21,89 @@
                 </div>
             </div>
         </div>
-        <form class="col-12 col-md-8 offset-md-2 mb-3" action="{{ url('permohonan/' . $ref_no . '/step7/store') }}" method="post" enctype="multipart/form-data">
+        <form class="col-12 col-md-8 offset-md-2 d-block d-md-none mb-3" action="{{ url('permohonan/' . $ref_no . '/step7/store') }}" method="post" enctype="multipart/form-data">
+            @csrf
+            <input type="hidden" name="type" value="mobile">
+            <div class="card mb-3">
+                <div class="card-header bg-primary"></div>
+                <div class="card-body">
+                    <h1 class="fw-bold mb-3">Jika anda pemilik premis (dokumen Penjanjian Jual Beli / Geran Tanah)</h1>
+                    <h1 class="fw-bold mb-3">Jika anda penyewa premis (dokumen Penjanjian Sewa)</h1>
+                    <small style="color: grey; font-size: 80% !important">Hanya muat naik muka depan dan jadual perjanjian sewa</small>
+                    <ul>
+                        <li>Pastikan tulisan & nombor jelas (tidak kabur)</li>
+                        <li>Elakkan silau/pantulan cahaya dan bayang-bayang</li>
+                    </ul>
+                    <hr>
+                    <video id="video" autoplay playsinline style="width:100%"></video>
+                    <canvas id="canvas" class="d-none"></canvas>
+                    <div class="d-grid gap-2 mt-2">
+                        <button type="button" id="capture" class="btn btn-success text-white">
+                            Tangkap Gambar
+                        </button>
+                    </div>
+                    <hr>
+                    <h5 class="fw-bold">Senarai Gambar <small class="text-muted">(Maksimum 10 gambar)</small></h5>
+                    <div id="image-list" class="row"></div>
+                </div>
+            </div>
+            <div class="card mb-3">
+                <div class="card-header bg-primary"></div>
+                <div class="card-body">
+                    <h1 class="fw-bold mb-3">Dokumen Tambahan</h1>
+                    @forelse($application_documents as $application_document)
+                    <div class="mb-3">
+                        <div class="alert alert-info mb-2">
+                            <i class="fas fa-info-circle"></i>
+                            <span>Sila muat naik dokumen <b>{{ $application_document->document_name }}</b> untuk pengisian maklumat syarikat secara automatik.</span>
+                        </div>
+                        <div id="ocrUploadArea-{{ $application_document->id }}">
+                            <div class="ocr-upload-btn" onclick="document.getElementById('fileApplicationDocument-{{ $application_document->id }}').click()">
+                                <i class="fas fa-file-alt"></i>
+                                <span class="upload-label" id="uploadLabel">Muat Naik Dokumen <b>{{ $application_document->document_name }}</b></span>
+                                <span class="upload-sub">JPG, PNG, PDF — Maks 5MB</span>
+                            </div>
+                            <input type="file" id="fileApplicationDocument-{{ $application_document->id }}" name="fileApplicationDocument" accept="image/*,application/pdf" style="display:none" data-document_id="{{ $application_document->id }}" onchange="prosesOCR(this)">
+                        </div>
+                        <div id="ocrProcessing-{{ $application_document->id }}" style="display:none">
+                            <div class="ocr-processing mt-2">
+                                <div class="ocr-spinner"></div>
+                                <div class="ocr-text">Sedang memproses <b>{{ $application_document->document_name }}</b> dengan AI...</div>
+                            </div>
+                        </div>
+                        <div id="ocrResult-{{ $application_document->id }}" style="display:none">
+                            <div class="ocr-success mt-2">
+                                <i class="fas fa-check-circle"></i>
+                                <span>Maklumat <b>{{ $application_document->document_name }}</b> berjaya disemak! Sila lanjut seterusnya</span>
+                            </div>
+                        </div>
+                    </div>
+                    @empty
+                    Tiada
+                    @endforelse
+                </div>
+            </div>
+            <div class="d-grid gap-2">
+                <button class="btn btn-primary" id="btn-submit" type="submit">
+                    Klik untuk proses dokumen
+                </button>
+            </div>
+        </form>
+        <form class="col-12 col-md-8 offset-md-2" action="{{ url('permohonan/' . $ref_no . '/step7/store') }}" method="post" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="type" value="desktop">
             <div class="card mb-3">
                 <div class="card-header bg-primary"></div>
                 <div class="card-body">
-                    <h1 class="fw-bold mb-3">Jika anda pemilik premis (dokumen Penjanjian Jual Beli / Geran Tanah), Jika anda penyewa premis (dokumen Penjanjian Sewa)</h1>
+                    <h1 class="fw-bold mb-3">Jika anda pemilik premis (dokumen Penjanjian Jual Beli / Geran Tanah)</h1>
+                    <h1 class="fw-bold mb-3">Jika anda penyewa premis (dokumen Penjanjian Sewa)</h1>
                     <small style="color: grey; font-size: 80% !important">Hanya muat naik muka depan dan jadual perjanjian sewa</small>
-                    <div class="mb-3">
-                        <div class="alert alert-info mb-2"><i class="fas fa-info-circle"></i> Sila muat naik maksimum 10 gambar atau satu fail PDF sahaja.</div>
-                        <div class="ocr-upload-btn" onclick="document.getElementById('file_agreements').click()">
-                            <i class="fas fa-file-alt"></i>
-                            <span class="upload-label">Muat Naik Dokumen <b>Pemilik / Penyewa Premis</b></span>
-                            <span class="upload-sub">JPG, PNG, WebP (maksimum 10 gambar) atau satu PDF — maksimum 5MB setiap fail</span>
+                    <div class="mb-3 row">
+                        <label class="col-sm-6 col-form-label">Dokumen Pemilik / Penyewa Premis</label>
+                        <div class="col-sm-6">
+                            <input type="file" class="form-control" style="border-color: #dbdfe6; background-image: none;" name="file_agreements[]">
+                            <small style="color: grey; font-size: 80% !important">Format diterima: PDF. Saiz maks: 5MB.</small>
                         </div>
-                        <input type="file" id="file_agreements" name="file_agreements[]" accept="image/jpeg,image/png,image/webp,application/pdf" multiple required style="display:none" onchange="validateAgreements(this)">
-                        <div id="agreementFileList" class="mt-2"></div>
                     </div>
                 </div>
             </div>
@@ -78,7 +144,7 @@
                 </div>
             </div>
             <div class="d-grid gap-2">
-                <button class="btn btn-primary btn-submit" id="btnSubmitD" type="submit">
+                <button class="btn btn-primary" id="btn-submit" type="submit">
                     Klik untuk proses dokumen
                 </button>
             </div>
@@ -586,6 +652,88 @@
             input.value = '';
             TOAST.error('Pemeriksaan gagal, sila cuba lagi.');
         }
+    }
+</script>
+<script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const imageList = document.getElementById('image-list');
+
+    let images = []; // store base64 images
+    const MAX_IMAGES = 10;
+
+    // CAMERA INIT
+    navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+        audio: false
+    })
+    .then(stream => {
+        video.srcObject = stream;
+    })
+    .catch(err => {
+        console.error("Camera error:", err);
+    });
+
+    // CAPTURE IMAGE
+    document.getElementById('capture').addEventListener('click', () => {
+
+        if (images.length >= MAX_IMAGES) {
+            Swal.fire({
+                icon: 'warning',
+                text: 'Maksimum 10 gambar sahaja'
+            });
+            return;
+        } else {
+            Swal.fire({
+                icon: 'success',
+                text: 'Gambar Ditangkap',
+                timer: 1200,
+                showConfirmButton: false
+            });
+        }
+
+        const ctx = canvas.getContext('2d');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+
+        const imageData = canvas.toDataURL('image/png');
+
+        images.push(imageData);
+
+        renderImages();
+    });
+
+    // RENDER IMAGE LIST
+    function renderImages() {
+        imageList.innerHTML = '';
+
+        images.forEach((img, index) => {
+
+            let col = document.createElement('div');
+            col.className = 'col-6 mb-3';
+
+            col.innerHTML = `
+                <div class="card">
+                    <img src="${img}" class="img-fluid">
+                    <div class="card-body p-2 text-center">
+                        <button type="button" class="btn btn-danger rounded pill text-white btn-sm" onclick="removeImage(${index})">
+                            Padam <svg class="nav-icon" style="height: 14px; width: 14px"><use xlink:href="{{ asset('coreui/vendors/@coreui/icons/svg/free.svg#cil-x-circle') }}"></use></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <input type="hidden" name="file_agreements[]" value="${img}">
+            `;
+
+            imageList.appendChild(col);
+        });
+    }
+
+    // REMOVE IMAGE
+    function removeImage(index) {
+        images.splice(index, 1);
+        renderImages();
     }
 </script>
 @endpush
