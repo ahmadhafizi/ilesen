@@ -209,6 +209,16 @@
 @push('scripts')
 <script>
     $(document).ready(function() {
+        $('form[action$="step4/store"]').on('submit', function(e) {
+            if ($(this).data('submitted')) {
+                e.preventDefault();
+                return false;
+            }
+            $(this).data('submitted', true);
+            $(this).find('button[type="submit"]').prop('disabled', true)
+                .html('<span class="spinner-border spinner-border-sm me-2"></span>Sedang diproses...');
+        });
+
         $('#btn-delete-ic').on('click', function(e) {
             $.ajax({
                 url: "{{ url('ic/delete') . '/' . $ref_no }}",

@@ -20,18 +20,10 @@ class HafiziController extends Controller
         $sid     = config('app.twilio_sid');
         $token   = config('app.twilio_token');
         $twilio  = new Twilio($sid, $token);
-        $message = $twilio->messages
-            ->create("whatsapp:+60147526412", // to
-                array(
-                    "from"             => "whatsapp:+60393880470", // from
-                    "contentSid"       => "HXe74f85fcddb0590f2d791c6363093aef",
-                    "contentVariables" => '{
-                        "1":"AZMI BIN DAMRI",
-                        "2":"https://ilesen.mps.gov.my/permit/permohonan/checkout/processing/f3rZTC4dOINR"
-                    }',
-                    "body"             => "Your Message",
-                )
-            );
+        send_whatsapp('+60147526412', "HXe74f85fcddb0590f2d791c6363093aef", [
+            "1" => 'AZMI BIN DAMRI',
+            "2" => 'https://ilesen.mps.gov.my/permit/permohonan/checkout/processing/f3rZTC4dOINR',
+        ]);
     }
 
     public function sendComplianceFeedback()
@@ -39,19 +31,11 @@ class HafiziController extends Controller
         $sid     = config('app.twilio_sid');
         $token   = config('app.twilio_token');
         $twilio  = new Twilio($sid, $token);
-        $message = $twilio->messages
-            ->create("whatsapp:+60125159311", // to
-                array(
-                    "from"             => "whatsapp:+60393880470", // from
-                    "contentSid"       => "HX7b53fc6401d604d6785b4eed3211e0cf",
-                    "contentVariables" => '{
-                        "1":"AUDREY LOH QIAO XIN",
-                        "2":"-Tidak Berkenaan-",
-                        "3":"https://ilesen.mps.gov.my/pematuhan/requestor/53/cnHKJ6acl3Ex/result"
-                    }',
-                    "body"             => "Your Message",
-                )
-            );
+        send_whatsapp('+60125159311', "HX7b53fc6401d604d6785b4eed3211e0cf", [
+            "1" => 'AUDREY LOH QIAO XIN',
+            "2" => '-Tidak Berkenaan-',
+            "3" => 'https://ilesen.mps.gov.my/pematuhan/requestor/53/cnHKJ6acl3Ex/result',
+        ]);
     }
 
     public function addZoneCode()

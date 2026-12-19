@@ -387,7 +387,6 @@ class RenewController extends Controller
         $payment->status     = 0;
         $payment->save();
 
-        // Local: skip MPS Pay and go straight to the result page as paid
         if (payment_bypassed()) {
             return payment_bypass_redirect($url_result . $refNo);
         }
@@ -474,18 +473,10 @@ class RenewController extends Controller
                         $link      = url('/') . '/certificate' . '/' . $application->ref_no;
                         $requestor = Requestor::where('application_id', $application->id)->first();
                         if (!empty($requestor->phone)) {
-                            $message = $twilio->messages
-                                ->create("whatsapp:" . $requestor->phone, // to
-                                    array(
-                                        "from"             => "whatsapp:+60393880470", // from
-                                        "contentSid"       => "HX735c13716d89e0469d14115be6ad0878",
-                                        "contentVariables" => '{
-                                            "1":"' . $requestor->name . '",
-                                            "2":"' . $link . '"
-                                    }',
-                                        "body"             => "Your Message",
-                                    )
-                                );
+                            send_whatsapp($requestor->phone, "HX735c13716d89e0469d14115be6ad0878", [
+                                "1" => $requestor->name,
+                                "2" => $link,
+                            ]);
                         }
                         if (!empty($requestor->email)) {
                             $content1 = [
@@ -584,18 +575,10 @@ class RenewController extends Controller
                     $link      = url('/') . '/certificate' . '/' . $application->ref_no;
                     $requestor = Requestor::where('application_id', $application->id)->first();
                     if (!empty($requestor->phone)) {
-                        $message = $twilio->messages
-                            ->create("whatsapp:" . $requestor->phone, // to
-                                array(
-                                    "from"             => "whatsapp:+60393880470", // from
-                                    "contentSid"       => "HX735c13716d89e0469d14115be6ad0878",
-                                    "contentVariables" => '{
-                                        "1":"' . $requestor->name . '",
-                                        "2":"' . $link . '"
-                                    }',
-                                    "body"             => "Your Message",
-                                )
-                            );
+                        send_whatsapp($requestor->phone, "HX735c13716d89e0469d14115be6ad0878", [
+                            "1" => $requestor->name,
+                            "2" => $link,
+                        ]);
                     }
                     $renew->status         = 'success';
                     $renew->payment_status = 'success';

@@ -106,18 +106,10 @@ class PaymentController extends Controller
             $link      = url('/payment/checkout') . '/' . $application->ref_no;
             $requestor = Requestor::where('application_id', $application->id)->first();
             if (!empty($requestor->phone)) {
-                $message = $twilio->messages
-                    ->create("whatsapp:" . $requestor->phone, // to
-                        array(
-                            "from"             => "whatsapp:+60393880470", // from
-                            "contentSid"       => "HX24e5219a77e0fcfc44632109a4ae0a55",
-                            "contentVariables" => '{
-                                "1":"' . $requestor->name . '",
-                                "2":"' . $link . '"
-                        }',
-                            "body"             => "Your Message",
-                        )
-                    );
+                send_whatsapp($requestor->phone, "HX24e5219a77e0fcfc44632109a4ae0a55", [
+                    "1" => $requestor->name,
+                    "2" => $link,
+                ]);
             }
             if (!empty($requestor->email)) {
                 $content1 = [
@@ -130,18 +122,10 @@ class PaymentController extends Controller
             }
             $representative = Representative::where('application_id', $application->id)->first();
             if (!empty($representative->phone)) {
-                $message = $twilio->messages
-                    ->create("whatsapp:" . $representative->phone, // to
-                        array(
-                            "from"             => "whatsapp:+60393880470", // from
-                            "contentSid"       => "HX24e5219a77e0fcfc44632109a4ae0a55",
-                            "contentVariables" => '{
-                                "1":"' . $representative->name . '",
-                                "2":"' . $link . '"
-                        }',
-                            "body"             => "Your Message",
-                        )
-                    );
+                send_whatsapp($representative->phone, "HX24e5219a77e0fcfc44632109a4ae0a55", [
+                    "1" => $representative->name,
+                    "2" => $link,
+                ]);
             }
             if (!empty($representative->email)) {
                 $content2 = [
@@ -227,7 +211,6 @@ class PaymentController extends Controller
         $payment->status         = 0;
         $payment->save();
 
-        // Local: skip MPS Pay and go straight to the result page as paid
         if (payment_bypassed()) {
             return payment_bypass_redirect($url_result . $refNo);
         }
@@ -308,19 +291,11 @@ class PaymentController extends Controller
                         $link_receipt = url('/') . '/receipt' . '/' . $payment->ref_no;
                         $requestor    = Requestor::where('application_id', $application->id)->first();
                         if (!empty($requestor->phone)) {
-                            $message = $twilio->messages
-                                ->create("whatsapp:" . $requestor->phone, // to
-                                    array(
-                                        "from"             => "whatsapp:+60393880470", // from
-                                        "contentSid"       => "HX211e089a71063862bd136a84ad221fbb",
-                                        "contentVariables" => '{
-                                            "1":"' . $requestor->name . '",
-                                            "2":"' . $link . '",
-                                            "3":"' . $link_receipt . '"
-                                    }',
-                                        "body"             => "Your Message",
-                                    )
-                                );
+                            send_whatsapp($requestor->phone, "HX211e089a71063862bd136a84ad221fbb", [
+                                "1" => $requestor->name,
+                                "2" => $link,
+                                "3" => $link_receipt,
+                            ]);
                         }
                         if (!empty($requestor->email)) {
                             $content1 = [
@@ -334,19 +309,11 @@ class PaymentController extends Controller
                         }
                         $representative = Representative::where('application_id', $application->id)->first();
                         if (!empty($representative->phone)) {
-                            $message = $twilio->messages
-                                ->create("whatsapp:" . $representative->phone, // to
-                                    array(
-                                        "from"             => "whatsapp:+60393880470", // from
-                                        "contentSid"       => "HX211e089a71063862bd136a84ad221fbb",
-                                        "contentVariables" => '{
-                                            "1":"' . $representative->name . '",
-                                            "2":"' . $link . '",
-                                            "3":"' . $link_receipt . '"
-                                    }',
-                                        "body"             => "Your Message",
-                                    )
-                                );
+                            send_whatsapp($representative->phone, "HX211e089a71063862bd136a84ad221fbb", [
+                                "1" => $representative->name,
+                                "2" => $link,
+                                "3" => $link_receipt,
+                            ]);
                         }
                         if (!empty($representative->email)) {
                             $content2 = [
@@ -758,19 +725,11 @@ class PaymentController extends Controller
 
         $requestor = Requestor::where('application_id', $application->id)->first();
         if (!empty($requestor->phone)) {
-            $message = $twilio->messages
-                ->create("whatsapp:" . $requestor->phone, // to
-                    array(
-                        "from"             => "whatsapp:+60393880470", // from
-                        "contentSid"       => "HX13d6da48570fc0449aa766ab20ea9bdb",
-                        "contentVariables" => '{
-                            "1":"' . $requestor->name . '",
-                            "2":"' . $date . '",
-                            "3":"' . $link . '"
-                        }',
-                        "body"             => "Your Message",
-                    )
-                );
+            send_whatsapp($requestor->phone, "HX13d6da48570fc0449aa766ab20ea9bdb", [
+                "1" => $requestor->name,
+                "2" => $date,
+                "3" => $link,
+            ]);
         }
         if (!empty($requestor->email)) {
             $content1 = [
@@ -784,19 +743,11 @@ class PaymentController extends Controller
         }
         $representative = Representative::where('application_id', $application->id)->first();
         if (!empty($representative->phone)) {
-            $message = $twilio->messages
-                ->create("whatsapp:" . $representative->phone, // to
-                    array(
-                        "from"             => "whatsapp:+60393880470", // from
-                        "contentSid"       => "HX13d6da48570fc0449aa766ab20ea9bdb",
-                        "contentVariables" => '{
-                            "1":"' . $representative->name . '",
-                            "2":"' . $date . '",
-                            "3":"' . $link . '"
-                        }',
-                        "body"             => "Your Message",
-                    )
-                );
+            send_whatsapp($representative->phone, "HX13d6da48570fc0449aa766ab20ea9bdb", [
+                "1" => $representative->name,
+                "2" => $date,
+                "3" => $link,
+            ]);
         }
         if (!empty($representative->email)) {
             $content2 = [
@@ -825,19 +776,11 @@ class PaymentController extends Controller
 
         $hawker = Hawker::where('permit_id', $permit->id)->first();
         if (!empty($hawker->phone)) {
-            $message = $twilio->messages
-                ->create("whatsapp:" . $hawker->phone, // to
-                    array(
-                        "from"             => "whatsapp:+60393880470", // from
-                        "contentSid"       => "HX330dfd6f61922c22bf843ede022112e9",
-                        "contentVariables" => '{
-                            "1":"' . $hawker->name . '",
-                            "2":"' . $date . '",
-                            "3":"' . $link . '"
-                        }',
-                        "body"             => "Your Message",
-                    )
-                );
+            send_whatsapp($hawker->phone, "HX330dfd6f61922c22bf843ede022112e9", [
+                "1" => $hawker->name,
+                "2" => $date,
+                "3" => $link,
+            ]);
         }
         if (!empty($hawker->email)) {
             $content1 = [
@@ -863,19 +806,11 @@ class PaymentController extends Controller
         $twilio      = new Twilio($sid, $token);
         $requestor   = Requestor::where('application_id', $application->id)->first();
         if (!empty($requestor->phone)) {
-            $message = $twilio->messages
-                ->create("whatsapp:" . $requestor->phone, // to
-                    array(
-                        "from"             => "whatsapp:+60393880470", // from
-                        "contentSid"       => "HXab5d5132fee3eb367cfd34bce220565f",
-                        "contentVariables" => '{
-                            "1":"' . $requestor->name . '",
-                            "2":"' . $amount . '",
-                            "3":"' . url('/payment/checkout/') . '/' . $application->ref_no . '"
-                        }',
-                        "body"             => "Your Message",
-                    )
-                );
+            send_whatsapp($requestor->phone, "HXab5d5132fee3eb367cfd34bce220565f", [
+                "1" => $requestor->name,
+                "2" => $amount,
+                "3" => url('/payment/checkout/') . '/' . $application->ref_no,
+            ]);
         }
     }
 
@@ -920,19 +855,11 @@ class PaymentController extends Controller
                     $link_receipt = url('/') . '/receipt' . '/' . $payment->ref_no;
                     $requestor    = Requestor::where('application_id', $application->id)->first();
                     if (!empty($requestor->phone)) {
-                        $message = $twilio->messages
-                            ->create("whatsapp:" . $requestor->phone, // to
-                                array(
-                                    "from"             => "whatsapp:+60393880470", // from
-                                    "contentSid"       => "HX211e089a71063862bd136a84ad221fbb",
-                                    "contentVariables" => '{
-                                            "1":"' . $requestor->name . '",
-                                            "2":"' . $link . '",
-                                            "3":"' . $link_receipt . '"
-                                    }',
-                                    "body"             => "Your Message",
-                                )
-                            );
+                        send_whatsapp($requestor->phone, "HX211e089a71063862bd136a84ad221fbb", [
+                            "1" => $requestor->name,
+                            "2" => $link,
+                            "3" => $link_receipt,
+                        ]);
                     }
                 }
                 $address = Address::where('application_id', $application->id)->first();

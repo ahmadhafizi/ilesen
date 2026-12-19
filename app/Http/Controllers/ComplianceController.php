@@ -898,19 +898,11 @@ class ComplianceController extends Controller
         $link_feedback = url('/pematuhan/requestor') . '/' . $compliance->id . '/' . $application->ref_no . '/result';
         if (!empty($requestor)) {
             if (!empty($requestor->phone)) {
-                $message = $twilio->messages
-                    ->create("whatsapp:" . $requestor->phone, // to
-                        array(
-                            "from"             => "whatsapp:+60393880470", // from
-                            "contentSid"       => "HX7b53fc6401d604d6785b4eed3211e0cf",
-                            "contentVariables" => '{
-                                "1":"' . $requestor->name . '",
-                                "2":"' . $link_payment . '",
-                                "3":"' . $link_feedback . '"
-                            }',
-                            "body"             => "Your Message",
-                        )
-                    );
+                send_whatsapp($requestor->phone, "HX7b53fc6401d604d6785b4eed3211e0cf", [
+                    "1" => $requestor->name,
+                    "2" => $link_payment,
+                    "3" => $link_feedback,
+                ]);
             }
             if (!empty($requestor->email)) {
                 $content = [
@@ -955,19 +947,11 @@ class ComplianceController extends Controller
         $date   = date('d/m/Y', strtotime('now'));
         if (!empty($requestor)) {
             if (!empty($requestor->phone)) {
-                $message = $twilio->messages
-                    ->create("whatsapp:" . $requestor->phone, // to
-                        array(
-                            "from"             => "whatsapp:+60393880470", // from
-                            "contentSid"       => "HX13d6da48570fc0449aa766ab20ea9bdb",
-                            "contentVariables" => '{
-                                "1":"' . $requestor->name . '",
-                                "2":"' . $date . '",
-                                "3":"' . $link . '"
-                            }',
-                            "body"             => "Your Message",
-                        )
-                    );
+                send_whatsapp($requestor->phone, "HX13d6da48570fc0449aa766ab20ea9bdb", [
+                    "1" => $requestor->name,
+                    "2" => $date,
+                    "3" => $link,
+                ]);
             }
             if (!empty($requestor->email)) {
                 $content = [
@@ -1012,19 +996,11 @@ class ComplianceController extends Controller
         $account = 'No Akaun: ' . $application->account_no;
         if (!empty($requestor)) {
             if (!empty($requestor->phone)) {
-                $message = $twilio->messages
-                    ->create("whatsapp:" . $requestor->phone, // to
-                        array(
-                            "from"             => "whatsapp:+60393880470", // from
-                            "contentSid"       => "HXc77431a8bb26e5d32724e16938e5ec2c",
-                            "contentVariables" => '{
-                                "1":"' . $requestor->name . '",
-                                "2":"' . $company . '",
-                                "3":"' . $account . '"
-                            }',
-                            "body"             => "Your Message",
-                        )
-                    );
+                send_whatsapp($requestor->phone, "HXc77431a8bb26e5d32724e16938e5ec2c", [
+                    "1" => $requestor->name,
+                    "2" => $company,
+                    "3" => $account,
+                ]);
             }
             if (!empty($requestor->email)) {
                 $content = [
@@ -1071,19 +1047,11 @@ class ComplianceController extends Controller
         $link_feedback = url('/pematuhan/requestor') . '/' . $compliance->id . '/' . $application->ref_no . '/result';
         if (!empty($requestor)) {
             if (!empty($requestor->phone)) {
-                $message = $twilio->messages
-                    ->create("whatsapp:" . $requestor->phone, // to
-                        array(
-                            "from"             => "whatsapp:+60393880470", // from
-                            "contentSid"       => "HX7b53fc6401d604d6785b4eed3211e0cf",
-                            "contentVariables" => '{
-                                "1":"' . $requestor->name . '",
-                                "2":"' . $link_payment . '",
-                                "3":"' . $link_feedback . '"
-                            }',
-                            "body"             => "Your Message",
-                        )
-                    );
+                send_whatsapp($requestor->phone, "HX7b53fc6401d604d6785b4eed3211e0cf", [
+                    "1" => $requestor->name,
+                    "2" => $link_payment,
+                    "3" => $link_feedback,
+                ]);
             }
             if (!empty($requestor->email)) {
                 $content = [

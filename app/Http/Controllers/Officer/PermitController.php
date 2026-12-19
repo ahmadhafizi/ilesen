@@ -276,18 +276,10 @@ class PermitController extends Controller
         $link_payment = url('/') . '/permit/permohonan/checkout/complete' . '/' . $permit->ref_no;
         $hawker       = Hawker::where('permit_id', $permit->id)->where('role', 'owner')->first();
         if (!empty($hawker->phone)) {
-            $message = $twilio->messages
-                ->create("whatsapp:" . $hawker->phone, // to
-                    array(
-                        "from"             => "whatsapp:+60393880470", // from
-                        "contentSid"       => "HXf114de13c17e1cf0f4dd5c8c6054c9e5",
-                        "contentVariables" => '{
-                            "1":"' . $hawker->name . '",
-                            "2":"' . $link_payment . '"
-                        }',
-                        "body"             => "Your Message",
-                    )
-                );
+            send_whatsapp($hawker->phone, "HXf114de13c17e1cf0f4dd5c8c6054c9e5", [
+                "1" => $hawker->name,
+                "2" => $link_payment,
+            ]);
         }
         if (!empty($hawker->email)) {
             $content1 = [
@@ -321,18 +313,10 @@ class PermitController extends Controller
         $link_reject = url('/') . '/permit/rejected' . '/' . $permit->ref_no;
 
         if (!empty($hawker->phone)) {
-            $message = $twilio->messages
-                ->create("whatsapp:" . $hawker->phone, // to
-                    array(
-                        "from"             => "whatsapp:+60393880470", // from
-                        "contentSid"       => "HX78d3a7384ab1bd291f1bd445197f9e4d",
-                        "contentVariables" => '{
-                            "1":"' . $hawker->name . '",
-                            "2":"' . $link_reject . '"
-                        }',
-                        "body"             => "Your Message",
-                    )
-                );
+            send_whatsapp($hawker->phone, "HX78d3a7384ab1bd291f1bd445197f9e4d", [
+                "1" => $hawker->name,
+                "2" => $link_reject,
+            ]);
         }
         if (!empty($hawker->email)) {
             $content1 = [

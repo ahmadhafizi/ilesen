@@ -58,29 +58,16 @@ function base64ToFile($base64)
     );
 }
 
-/**
- * Payment gateway bypass for local development.
- *
- * APP_ENV=local      -> no call to MPS Pay; every payment is treated as paid.
- * any other APP_ENV  -> the live MPS Pay gateway is used as normal.
- */
 function payment_bypassed()
 {
     return app()->environment('local');
 }
 
-/**
- * Send the user straight to this app's own payment result page,
- * on the host they are using (not APP_URL), instead of to the gateway.
- */
 function payment_bypass_redirect($result_url)
 {
     return redirect(url(parse_url($result_url, PHP_URL_PATH)));
 }
 
-/**
- * A fake MPS Pay requery response (same shape as requery_mypay) marking the payment as successful.
- */
 function payment_bypass_result($payment_ref_no)
 {
     $payment = \App\Models\Payment::where('ref_no', $payment_ref_no)->first();
@@ -100,4 +87,35 @@ function payment_bypass_result($payment_ref_no)
         'BUYER_BANK_NAME'      => 'Local bypass',
         'SKEY'                 => null,
     ]]]);
+}
+
+function send_whatsapp($phone, $content_sid, array $variables = [])
+{
+    if (empty($phone)) {
+        return null;
+    }
+
+    $vars = [];
+    foreach ($variables as $key => $value) {
+        $value             = trim(preg_replace('/\s+/', ' ', (string) $value));
+        $vars[(string) $key] = ($value === '') ? '-' : $value;
+    }
+
+    try {
+        $twilio = new \Twilio\Rest\Client(config('app.twilio_sid'), config('app.twilio_token'));
+
+        return $twilio->messages->create('whatsapp:' . $phone, [
+            'from'             => 'whatsapp:+60393880470',
+            'contentSid'       => $content_sid,
+            'contentVariables' => json_encode($vars, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'body'             => 'Your Message',
+        ]);
+    } catch (\Throwable $e) {
+        \Illuminate\Support\Facades\Log::error('WhatsApp send failed', [
+            'contentSid' => $content_sid,
+            'error'      => $e->getMessage(),
+        ]);
+
+        return null;
+    }
 }

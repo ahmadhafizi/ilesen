@@ -605,19 +605,11 @@ class OfficerController extends Controller
             $link_requestor = url('/pematuhan/requestor') . '/' . $compliance->id . '/' . $application->ref_no;
             if (!empty($requestor)) {
                 if (!empty($requestor->phone)) {
-                    $message = $twilio->messages
-                        ->create("whatsapp:" . $requestor->phone, // to
-                            array(
-                                "from"             => "whatsapp:+60393880470", // from
-                                "contentSid"       => "HX6cc2dd228fe4433477e2d4402c040fe9",
-                                "contentVariables" => '{
-                                    "1":"' . $requestor->name . '",
-                                    "2":"' . $datetime_start . '",
-                                    "3":"' . $link_requestor . '"
-                            }',
-                                "body"             => "Your Message",
-                            )
-                        );
+                    send_whatsapp($requestor->phone, "HX6cc2dd228fe4433477e2d4402c040fe9", [
+                        "1" => $requestor->name,
+                        "2" => $datetime_start,
+                        "3" => $link_requestor,
+                    ]);
                 }
                 if (!empty($requestor->email)) {
                     $content1 = [
@@ -635,19 +627,11 @@ class OfficerController extends Controller
             $link_officer = url('/pematuhan/officer') . '/' . $compliance->id . '/' . $application->ref_no;
             if (!empty($user_officer)) {
                 if (!empty($user_officer->phone)) {
-                    $message = $twilio->messages
-                        ->create("whatsapp:" . $user_officer->phone, // to
-                            array(
-                                "from"             => "whatsapp:+60393880470", // from
-                                "contentSid"       => "HX2dcef799f25f5197af7aa703bead1157",
-                                "contentVariables" => '{
-                                    "1":"' . $user_officer->name . '",
-                                    "2":"' . $datetime_start . '",
-                                    "3":"' . $link_officer . '"
-                            }',
-                                "body"             => "Your Message",
-                            )
-                        );
+                    send_whatsapp($user_officer->phone, "HX2dcef799f25f5197af7aa703bead1157", [
+                        "1" => $user_officer->name,
+                        "2" => $datetime_start,
+                        "3" => $link_officer,
+                    ]);
                 }
                 if (!empty($user_officer->email)) {
                     $content2 = [
@@ -755,19 +739,11 @@ class OfficerController extends Controller
             $link_requestor = url('/pematuhan/requestor') . '/' . $compliance->id . '/' . $application->ref_no;
             if (!empty($requestor)) {
                 if (!empty($requestor->phone)) {
-                    $message = $twilio->messages
-                        ->create("whatsapp:" . $requestor->phone, // to
-                            array(
-                                "from"             => "whatsapp:+60393880470", // from
-                                "contentSid"       => "HX78d63113c47f868e18fe73dee424bdf8",
-                                "contentVariables" => '{
-                                    "1":"' . $requestor->name . '",
-                                    "2":"' . $datetime_start . '",
-                                    "3":"' . $link_requestor . '"
-                            }',
-                                "body"             => "Your Message",
-                            )
-                        );
+                    send_whatsapp($requestor->phone, "HX78d63113c47f868e18fe73dee424bdf8", [
+                        "1" => $requestor->name,
+                        "2" => $datetime_start,
+                        "3" => $link_requestor,
+                    ]);
                 }
                 if (!empty($requestor->email)) {
                     $content1 = [
@@ -785,19 +761,11 @@ class OfficerController extends Controller
             $link_officer = url('/pematuhan/officer') . '/' . $compliance->id . '/' . $application->ref_no;
             if (!empty($user_officer)) {
                 if (!empty($user_officer->phone)) {
-                    $message = $twilio->messages
-                        ->create("whatsapp:" . $user_officer->phone, // to
-                            array(
-                                "from"             => "whatsapp:+60393880470", // from
-                                "contentSid"       => "HX2dcef799f25f5197af7aa703bead1157",
-                                "contentVariables" => '{
-                                    "1":"' . $user_officer->name . '",
-                                    "2":"' . $datetime_start . '",
-                                    "3":"' . $link_officer . '"
-                            }',
-                                "body"             => "Your Message",
-                            )
-                        );
+                    send_whatsapp($user_officer->phone, "HX2dcef799f25f5197af7aa703bead1157", [
+                        "1" => $user_officer->name,
+                        "2" => $datetime_start,
+                        "3" => $link_officer,
+                    ]);
                 }
                 if (!empty($user_officer->email)) {
                     $content2 = [
@@ -977,19 +945,11 @@ class OfficerController extends Controller
         $date   = date('d/m/Y', strtotime('now'));
         if (!empty($requestor)) {
             if (!empty($requestor->phone)) {
-                $message = $twilio->messages
-                    ->create("whatsapp:" . $requestor->phone, // to
-                        array(
-                            "from"             => "whatsapp:+60393880470", // from
-                            "contentSid"       => "HX13d6da48570fc0449aa766ab20ea9bdb",
-                            "contentVariables" => '{
-                                "1":"' . $requestor->name . '",
-                                "2":"' . $date . '",
-                                "3":"' . $link . '"
-                            }',
-                            "body"             => "Your Message",
-                        )
-                    );
+                send_whatsapp($requestor->phone, "HX13d6da48570fc0449aa766ab20ea9bdb", [
+                    "1" => $requestor->name,
+                    "2" => $date,
+                    "3" => $link,
+                ]);
             }
             if (!empty($requestor->email)) {
                 $content = [
@@ -1034,19 +994,11 @@ class OfficerController extends Controller
         $account = 'No Akaun: ' . $application->account_no;
         if (!empty($requestor)) {
             if (!empty($requestor->phone)) {
-                $message = $twilio->messages
-                    ->create("whatsapp:" . $requestor->phone, // to
-                        array(
-                            "from"             => "whatsapp:+60393880470", // from
-                            "contentSid"       => "HXc77431a8bb26e5d32724e16938e5ec2c",
-                            "contentVariables" => '{
-                                "1":"' . $requestor->name . '",
-                                "2":"' . $company . '",
-                                "3":"' . $account . '"
-                            }',
-                            "body"             => "Your Message",
-                        )
-                    );
+                send_whatsapp($requestor->phone, "HXc77431a8bb26e5d32724e16938e5ec2c", [
+                    "1" => $requestor->name,
+                    "2" => $company,
+                    "3" => $account,
+                ]);
             }
             if (!empty($requestor->email)) {
                 $content = [
@@ -1261,18 +1213,10 @@ class OfficerController extends Controller
                 $link      = url('/pindaan/checkout') . '/' . $amendment->ref_no;
                 $requestor = Requestor::where('application_id', $application->id)->first();
                 if (!empty($requestor->phone)) {
-                    $message = $twilio->messages
-                        ->create("whatsapp:" . $requestor->phone, // to
-                            array(
-                                "from"             => "whatsapp:+60393880470", // from
-                                "contentSid"       => "HX55c55ab2803f531cee23d01578d6e730",
-                                "contentVariables" => '{
-                                        "1":"' . $requestor->name . '",
-                                        "2":"' . $link . '"
-                                    }',
-                                "body"             => "Your Message",
-                            )
-                        );
+                    send_whatsapp($requestor->phone, "HX55c55ab2803f531cee23d01578d6e730", [
+                        "1" => $requestor->name,
+                        "2" => $link,
+                    ]);
                 }
                 if (!empty($requestor->email)) {
                     $content = [
@@ -1491,19 +1435,11 @@ class OfficerController extends Controller
         $date      = date('d/m/Y', strtotime('now'));
         $requestor = Requestor::where('application_id', $application->id)->first();
         if (!empty($requestor->phone)) {
-            $message = $twilio->messages
-                ->create("whatsapp:" . $requestor->phone, // to
-                    array(
-                        "from"             => "whatsapp:+60393880470", // from
-                        "contentSid"       => "HX13d6da48570fc0449aa766ab20ea9bdb",
-                        "contentVariables" => '{
-                            "1":"' . $requestor->name . '",
-                            "2":"' . $date . '",
-                            "3":"' . $link . '"
-                        }',
-                        "body"             => "Your Message",
-                    )
-                );
+            send_whatsapp($requestor->phone, "HX13d6da48570fc0449aa766ab20ea9bdb", [
+                "1" => $requestor->name,
+                "2" => $date,
+                "3" => $link,
+            ]);
         }
         if (!empty($requestor->email)) {
             $content1 = [

@@ -465,6 +465,18 @@ class ApplicationController extends Controller
                 return redirect()->back();
             }
         } else {
+            $validator = Validator::make($request->all(), [
+                'requestor_name'  => 'required',
+                'requestor_ic_no' => 'required',
+                'requestor_phone' => 'required',
+                'requestor_email' => 'required|email',
+            ]);
+            if ($validator->fails()) {
+                Session::flash('icon', 'error');
+                Session::flash('message', 'Sila lengkapkan maklumat pemohon (nama, no. kad pengenalan, telefon dan emel).');
+                return redirect(url('/permohonan' . '/' . $ref_no . '/step4'));
+            }
+
             if (substr($request->requestor_phone, 0, 1) === '0') {
                 $requestor_phone = '+6' . $request->requestor_phone;
             } else {

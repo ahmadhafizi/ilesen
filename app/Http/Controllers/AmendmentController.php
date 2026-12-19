@@ -534,18 +534,10 @@ class AmendmentController extends Controller
                     $link      = url('/') . '/certificate' . '/' . $application->ref_no;
                     $requestor = Requestor::where('application_id', $application->id)->first();
                     if (!empty($requestor->phone)) {
-                        $message = $twilio->messages
-                            ->create("whatsapp:" . $requestor->phone, // to
-                                array(
-                                    "from"             => "whatsapp:+60393880470", // from
-                                    "contentSid"       => "HXadc5cc31e5d6142042d897ca5940761d",
-                                    "contentVariables" => '{
-                                        "1":"' . $requestor->name . '",
-                                        "2":"' . $link . '"
-                                    }',
-                                    "body"             => "Your Message",
-                                )
-                            );
+                        send_whatsapp($requestor->phone, "HXadc5cc31e5d6142042d897ca5940761d", [
+                            "1" => $requestor->name,
+                            "2" => $link,
+                        ]);
                     }
                     $amendment->status         = 'success';
                     $amendment->payment_status = 'success';
@@ -773,7 +765,6 @@ class AmendmentController extends Controller
         $payment->status         = 0;
         $payment->save();
 
-        // Local: skip MPS Pay and go straight to the result page as paid
         if (payment_bypassed()) {
             return payment_bypass_redirect($url_result . $refNo);
         }
@@ -861,18 +852,10 @@ class AmendmentController extends Controller
                         $link      = url('/') . '/certificate' . '/' . $application->ref_no;
                         $requestor = Requestor::where('application_id', $application->id)->first();
                         if (!empty($requestor->phone)) {
-                            $message = $twilio->messages
-                                ->create("whatsapp:" . $requestor->phone, // to
-                                    array(
-                                        "from"             => "whatsapp:+60393880470", // from
-                                        "contentSid"       => "HXadc5cc31e5d6142042d897ca5940761d",
-                                        "contentVariables" => '{
-                                            "1":"' . $requestor->name . '",
-                                            "2":"' . $link . '"
-                                    }',
-                                        "body"             => "Your Message",
-                                    )
-                                );
+                            send_whatsapp($requestor->phone, "HXadc5cc31e5d6142042d897ca5940761d", [
+                                "1" => $requestor->name,
+                                "2" => $link,
+                            ]);
                         }
                         if (!empty($requestor->email)) {
                             $content1 = [
@@ -885,18 +868,10 @@ class AmendmentController extends Controller
                         }
                         $representative = Representative::where('application_id', $application->id)->first();
                         if (!empty($representative->phone)) {
-                            $message = $twilio->messages
-                                ->create("whatsapp:" . $representative->phone, // to
-                                    array(
-                                        "from"             => "whatsapp:+60393880470", // from
-                                        "contentSid"       => "HXadc5cc31e5d6142042d897ca5940761d",
-                                        "contentVariables" => '{
-                                            "1":"' . $representative->name . '",
-                                            "2":"' . $link . '"
-                                    }',
-                                        "body"             => "Your Message",
-                                    )
-                                );
+                            send_whatsapp($representative->phone, "HXadc5cc31e5d6142042d897ca5940761d", [
+                                "1" => $representative->name,
+                                "2" => $link,
+                            ]);
                         }
                         if (!empty($representative->email)) {
                             $content2 = [

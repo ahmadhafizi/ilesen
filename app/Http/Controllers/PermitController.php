@@ -1092,7 +1092,6 @@ class PermitController extends Controller
         $payment->status     = 0;
         $payment->save();
 
-        // Local: skip MPS Pay and go straight to the result page as paid
         if (payment_bypassed()) {
             return payment_bypass_redirect($url_result . $refNo);
         }
@@ -1173,17 +1172,9 @@ class PermitController extends Controller
                         $twilio = new Twilio($sid, $token);
                         $hawker = Hawker::where('permit_id', $permit->id)->where('role', 'owner')->first();
                         if (!empty($hawker->phone)) {
-                            $message = $twilio->messages
-                                ->create("whatsapp:" . $hawker->phone, // to
-                                    array(
-                                        "from"             => "whatsapp:+60393880470", // from
-                                        "contentSid"       => "HX83ff4d0a0176b8edefcc1c937e26c2c8",
-                                        "contentVariables" => '{
-                                            "1":"' . $hawker->name . '"
-                                    }',
-                                        "body"             => "Your Message",
-                                    )
-                                );
+                            send_whatsapp($hawker->phone, "HX83ff4d0a0176b8edefcc1c937e26c2c8", [
+                                "1" => $hawker->name,
+                            ]);
                         }
                         if (!empty($hawker->email)) {
                             $content = [
@@ -1312,7 +1303,6 @@ class PermitController extends Controller
         $payment->status     = 0;
         $payment->save();
 
-        // Local: skip MPS Pay and go straight to the result page as paid
         if (payment_bypassed()) {
             return payment_bypass_redirect($url_result . $refNo);
         }
@@ -1395,19 +1385,11 @@ class PermitController extends Controller
                         $link_receipt     = url('/') . '/permit/receipt' . '/' . $permit->ref_no;
                         $hawker           = Hawker::where('permit_id', $permit->id)->where('role', 'owner')->first();
                         if (!empty($hawker->phone)) {
-                            $message = $twilio->messages
-                                ->create("whatsapp:" . $hawker->phone, // to
-                                    array(
-                                        "from"             => "whatsapp:+60393880470", // from
-                                        "contentSid"       => "HX49b6b74a058b4a10e9faaff444e316ad",
-                                        "contentVariables" => '{
-                                            "1":"' . $hawker->name . '",
-                                            "2":"' . $link_certificate . '",
-                                            "3":"' . $link_receipt . '"
-                                    }',
-                                        "body"             => "Your Message",
-                                    )
-                                );
+                            send_whatsapp($hawker->phone, "HX49b6b74a058b4a10e9faaff444e316ad", [
+                                "1" => $hawker->name,
+                                "2" => $link_certificate,
+                                "3" => $link_receipt,
+                            ]);
                         }
                         if (!empty($hawker->email)) {
                             $content1 = [
@@ -1542,17 +1524,9 @@ class PermitController extends Controller
                     $twilio = new Twilio($sid, $token);
                     $hawker = Hawker::where('permit_id', $permit->id)->where('role', 'owner')->first();
                     if (!empty($hawker->phone)) {
-                        $message = $twilio->messages
-                            ->create("whatsapp:" . $hawker->phone, // to
-                                array(
-                                    "from"             => "whatsapp:+60393880470", // from
-                                    "contentSid"       => "HX83ff4d0a0176b8edefcc1c937e26c2c8",
-                                    "contentVariables" => '{
-                                        "1":"' . $hawker->name . '"
-                                    }',
-                                    "body"             => "Your Message",
-                                )
-                            );
+                        send_whatsapp($hawker->phone, "HX83ff4d0a0176b8edefcc1c937e26c2c8", [
+                            "1" => $hawker->name,
+                        ]);
                     }
                     $permit->status = 'processing';
                     $permit->save();
@@ -1641,19 +1615,11 @@ class PermitController extends Controller
                     $link_receipt     = url('/') . '/permit/receipt' . '/' . $permit->ref_no;
                     $hawker           = Hawker::where('permit_id', $permit->id)->where('role', 'owner')->first();
                     if (!empty($hawker->phone)) {
-                        $message = $twilio->messages
-                            ->create("whatsapp:" . $hawker->phone, // to
-                                array(
-                                    "from"             => "whatsapp:+60393880470", // from
-                                    "contentSid"       => "HX49b6b74a058b4a10e9faaff444e316ad",
-                                    "contentVariables" => '{
-                                        "1":"' . $hawker->name . '",
-                                        "2":"' . $link_certificate . '",
-                                        "3":"' . $link_receipt . '"
-                                    }',
-                                    "body"             => "Your Message",
-                                )
-                            );
+                        send_whatsapp($hawker->phone, "HX49b6b74a058b4a10e9faaff444e316ad", [
+                            "1" => $hawker->name,
+                            "2" => $link_certificate,
+                            "3" => $link_receipt,
+                        ]);
                     }
                     if (!empty($hawker->email)) {
                         $content1 = [

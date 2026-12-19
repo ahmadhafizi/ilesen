@@ -277,12 +277,5 @@ Route::group(['middleware' => ['auth', 'verified']], function () {
 // Route::get('hafizi/index', 'HafiziController@index');
 // Route::get('hafizi/sendPaymentLink', 'HafiziController@sendPaymentLink');
 // Route::get('hafizi/sendComplianceFeedback', 'HafiziController@sendComplianceFeedback');
-// Route::get('hafizi/addZoneCode', 'HafiziController@addZoneCode');
-// Route::get('hafizi/dataLicense', 'Hafizi1Controller@dataLicense');
-Route::get('hafizi/activateLicense', 'Hafizi1Controller@activateLicense');
-Route::get('hafizi/dataRenew', 'Hafizi2Controller@dataRenew');
-Route::get('hafizi/promoteRenew', 'Hafizi3Controller@promoteRenew');
-Route::get('hafizi/createUser', 'HafiziController@createUser');
-Route::get('hafizi/activateRestoren', 'HafiziController@activateRestoren');
 
 Auth::routes();

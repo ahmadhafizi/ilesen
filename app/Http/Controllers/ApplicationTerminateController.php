@@ -173,17 +173,9 @@ class ApplicationTerminateController extends Controller
         $twilio    = new Twilio($sid, $token);
         $requestor = Requestor::where('application_id', $application->id)->first();
         if (!empty($requestor->phone)) {
-            $message = $twilio->messages
-                ->create("whatsapp:" . $requestor->phone, // to
-                    array(
-                        "from"             => "whatsapp:+60393880470", // from
-                        "contentSid"       => "HX065be8b92261ac514879090f89e70512",
-                        "contentVariables" => '{
-                                "1":"' . $requestor->name . '"
-                            }',
-                        "body"             => "Your Message",
-                    )
-                );
+            send_whatsapp($requestor->phone, "HX065be8b92261ac514879090f89e70512", [
+                "1" => $requestor->name,
+            ]);
         }
         if (!empty($requestor->email)) {
             $content = [
@@ -220,17 +212,9 @@ class ApplicationTerminateController extends Controller
                 $twilio    = new Twilio($sid, $token);
                 $requestor = Requestor::where('application_id', $application->id)->first();
                 if (!empty($requestor->phone)) {
-                    $message = $twilio->messages
-                        ->create("whatsapp:" . $requestor->phone, // to
-                            array(
-                                "from"             => "whatsapp:+60393880470", // from
-                                "contentSid"       => "HXd22adb767546f98eca0be5a61846cf95",
-                                "contentVariables" => '{
-                                        "1":"' . $otp_code . '"
-                                    }',
-                                "body"             => "Your Message",
-                            )
-                        );
+                    send_whatsapp($requestor->phone, "HXd22adb767546f98eca0be5a61846cf95", [
+                        "1" => $otp_code,
+                    ]);
                 }
                 if (!empty($requestor->email)) {
                     $content = [
