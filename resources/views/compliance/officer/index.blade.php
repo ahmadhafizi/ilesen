@@ -64,7 +64,7 @@
                 <div class="mb-3 row">
                     <label class="col-sm-3 col-form-label fw-bold">Fail IC:</label>
                     <div class="col-sm-9">
-                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" onclick="window.open('{{ asset('storage/' . $file_ic->file_path) }}', '_blank');">Lihat IC</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" onclick="window.open('{{ asset('storage/' . ($file_ic->file_path ?? '')) }}', '_blank');">Lihat IC</button>
                     </div>
                 </div>
 

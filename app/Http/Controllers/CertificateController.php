@@ -148,7 +148,9 @@ class CertificateController extends Controller
             $certificate->qr_filepath_renew  = $qr_image2_path;
             $certificate->save();
         }
-        $total_price                 = $license_price + $store_sign_price + $fee;
+        $total_price              = $license_price + $store_sign_price + $fee;
+        $application->total_price = $license_price + $store_sign_price + $fee;
+        $application->save();
         $data['application']         = $application;
         $data['license_price']       = $license_price;
         $data['store_sign_price']    = $store_sign_price;

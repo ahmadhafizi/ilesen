@@ -73,7 +73,7 @@
         <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
-        <script src="{{ asset('js/permit-engine.js') . '?v=7' }}"></script>
+        <script src="{{ asset('js/permit-engine.js') . '?v=8' }}"></script>
         <script src="{{ asset('js/select2.min.js') }}"></script>
         <script>
             window.TOAST = {

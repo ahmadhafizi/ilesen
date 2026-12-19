@@ -48,7 +48,7 @@ Route::get('ssm/delete/{id}', 'SSMController@delete');
 Route::get('ic/delete/{id}', 'ICController@delete');
 
 Route::get('/payment/checkout/{id}', 'PaymentController@checkout');
-Route::post('/payment/proceed/{id}', 'PaymentController@proceedTest');
+Route::post('/payment/proceed/{id}', 'PaymentController@proceed');
 Route::any('payment/callback/{id}', 'PaymentController@callback');
 
 Route::get('certificate/{id}', 'CertificateController@index');
@@ -81,7 +81,7 @@ Route::prefix('pematuhan')->group(function () {
 
     Route::get('license/select/{id}', 'LicenseController@selectCompliance');
 });
-Route::get('sendResultCompliance/{id1}/{id2}/notify', 'ComplianceController@notify1');
+Route::get('sendResultCompliance/{compliance_id}/{application_ref_no}/notify', 'ComplianceController@notify1');
 
 Route::prefix('pindaan')->group(function () {
     Route::get('/', 'AmendmentController@index');

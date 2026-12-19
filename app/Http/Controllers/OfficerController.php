@@ -456,8 +456,18 @@ class OfficerController extends Controller
                 return $html;
             })
             ->addColumn('detail', function ($data) {
+                $html = '';
                 $compliance = Compliance::where('application_id', $data->id)->first();
-                return '<div class="d-grid gap-2"><a class="btn btn-primary text-white btn-sm px-3" href="' . url('officer/pematuhan/report') . '/' . $compliance->id . '/' . $data->ref_no . '">Laporan</a></div>';
+                $html .= '<div class="d-grid gap-2"><a class="btn btn-primary text-white btn-sm px-3" href="' . url('officer/pematuhan/report') . '/' . $compliance->id . '/' . $data->ref_no . '">Laporan</a></div>';
+                $compliance = Compliance::where('application_id', $data->id)->first();
+                if (!empty($compliance)) {
+                    $compliance_feedback = ComplianceFeedback::where('compliance_id', $compliance->id)->first();
+                    if (!empty($compliance_feedback)) {
+                        $html .= '<br>';
+                        $html .= '<div class="d-grid gap-2"><a class="btn btn-primary text-white btn-sm px-3" href="' . url('officer/pematuhan/feedback') . '/' . $compliance_feedback->id . '">Maklumbalas</a></div>';
+                    }
+                }
+                return $html;
             })
             ->addColumn('zone', function ($data) {
                 $address = Address::where('application_id', $data->id)->first();
