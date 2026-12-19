@@ -201,21 +201,23 @@ class PaymentController extends Controller
             abort(404);
         }
 
-        $curl = curl_init();
-        curl_setopt($curl, CURLOPT_URL, $url . $api);
-        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($curl, CURLOPT_ENCODING, '');
-        curl_setopt($curl, CURLOPT_MAXREDIRS, 10);
-        curl_setopt($curl, CURLOPT_TIMEOUT, 0);
-        curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
-        curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
-        curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'POST');
-        curl_setopt($curl, CURLOPT_POSTFIELDS, $somedata);
+        if (!payment_bypassed()) {
+            $curl = curl_init();
+            curl_setopt($curl, CURLOPT_URL, $url . $api);
+            curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($curl, CURLOPT_ENCODING, '');
+            curl_setopt($curl, CURLOPT_MAXREDIRS, 10);
+            curl_setopt($curl, CURLOPT_TIMEOUT, 0);
+            curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
+            curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'POST');
+            curl_setopt($curl, CURLOPT_POSTFIELDS, $somedata);
 
-        $response = curl_exec($curl);
-        $info     = curl_getinfo($curl);
-        $err      = curl_error($curl);
-        curl_close($curl);
+            $response = curl_exec($curl);
+            $info     = curl_getinfo($curl);
+            $err      = curl_error($curl);
+            curl_close($curl);
+        }
 
         $payment                 = new Payment;
         $payment->ref_no         = $refNo;
@@ -224,6 +226,11 @@ class PaymentController extends Controller
         $payment->channel        = $request->bank_channel;
         $payment->status         = 0;
         $payment->save();
+
+        // Local: skip MPS Pay and go straight to the result page as paid
+        if (payment_bypassed()) {
+            return payment_bypass_redirect($url_result . $refNo);
+        }
 
         if ($request->bank_channel == 05) {
             echo $response;
@@ -246,23 +253,27 @@ class PaymentController extends Controller
         $somedata = array(
             'invoiceNo' => json_encode($billNo),
         );
-        $curl = curl_init();
-        curl_setopt($curl, CURLOPT_URL, config('app.mpspay_url') . 'admin/api_generator.php?api_name=requery_mypay');
-        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($curl, CURLOPT_ENCODING, '');
-        curl_setopt($curl, CURLOPT_MAXREDIRS, 10);
-        curl_setopt($curl, CURLOPT_TIMEOUT, 0);
-        curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
-        curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
-        curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'POST');
-        curl_setopt($curl, CURLOPT_POSTFIELDS, $somedata);
-        curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
-        curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
+        if (payment_bypassed()) {
+            $result = payment_bypass_result($payment_ref_no);
+        } else {
+            $curl = curl_init();
+            curl_setopt($curl, CURLOPT_URL, config('app.mpspay_url') . 'admin/api_generator.php?api_name=requery_mypay');
+            curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($curl, CURLOPT_ENCODING, '');
+            curl_setopt($curl, CURLOPT_MAXREDIRS, 10);
+            curl_setopt($curl, CURLOPT_TIMEOUT, 0);
+            curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
+            curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'POST');
+            curl_setopt($curl, CURLOPT_POSTFIELDS, $somedata);
+            curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
+            curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
 
-        $result = curl_exec($curl);
-        $info   = curl_getinfo($curl);
-        $err    = curl_error($curl);
-        curl_close($curl);
+            $result = curl_exec($curl);
+            $info   = curl_getinfo($curl);
+            $err    = curl_error($curl);
+            curl_close($curl);
+        }
 
         $result_payment = json_decode($result);
         $result_payment = json_encode($result_payment[0][0]);

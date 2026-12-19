@@ -57,3 +57,47 @@ function base64ToFile($base64)
         true // IMPORTANT
     );
 }
+
+/**
+ * Payment gateway bypass for local development.
+ *
+ * APP_ENV=local      -> no call to MPS Pay; every payment is treated as paid.
+ * any other APP_ENV  -> the live MPS Pay gateway is used as normal.
+ */
+function payment_bypassed()
+{
+    return app()->environment('local');
+}
+
+/**
+ * Send the user straight to this app's own payment result page,
+ * on the host they are using (not APP_URL), instead of to the gateway.
+ */
+function payment_bypass_redirect($result_url)
+{
+    return redirect(url(parse_url($result_url, PHP_URL_PATH)));
+}
+
+/**
+ * A fake MPS Pay requery response (same shape as requery_mypay) marking the payment as successful.
+ */
+function payment_bypass_result($payment_ref_no)
+{
+    $payment = \App\Models\Payment::where('ref_no', $payment_ref_no)->first();
+    $amount  = $payment->amount ?? 0;
+
+    return json_encode([[[
+        'PAYMENT_DESCRIPTION'  => 'LOCAL BYPASS ' . $payment_ref_no,
+        'PAYMENT_AMOUNT'       => $amount,
+        'CHANNEL'              => $payment->channel ?? '01',
+        'TRANSACTION_ID'       => 'LOCAL' . strtotime('now'),
+        'TRANSACTION_ORDER_NO' => $payment_ref_no,
+        'TRANSACTION_TIME'     => date('Y-m-d H:i:s'),
+        'TRANSACTION_AMOUNT'   => $amount,
+        'STATUS'               => '1',
+        'STATUS_DESCRIPTION'   => 'Successful (local bypass)',
+        'BUYER_BANK_ID'        => 'LOCAL',
+        'BUYER_BANK_NAME'      => 'Local bypass',
+        'SKEY'                 => null,
+    ]]]);
+}
