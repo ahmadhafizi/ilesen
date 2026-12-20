@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @push('styles')
+<link rel="stylesheet" href="{{ asset('css/doc-upload.css') }}?v=2">
 <style>
     * {
         font-size: 100% !important;
@@ -12,7 +13,8 @@
 <div class="container">
     <br>
     @if(empty($requestor_ic))
-    <div class="row mb-3">
+    <form class="row mb-3" action="{{ url('permohonan/' . $ref_no . '/step4/store') }}" method="post" enctype="multipart/form-data" data-loading-text="Kad Pengenalan sedang disemak. Sila tunggu sebentar.">
+        @csrf
         <div class="col-12 col-md-8 offset-md-2">
             <div class="card mb-3">
                 <div class="card-header bg-primary"></div>
@@ -22,96 +24,35 @@
                 </div>
             </div>
         </div>
-        <!-- MOBILE VIEW -->
-        <form class="col-12 col-md-8 offset-md-2 d-block d-md-none" action="{{ url('permohonan/' . $ref_no . '/step4/store') }}" method="post" enctype="multipart/form-data">
-            @csrf
-            <input type="hidden" name="type" value="mobile">
+        <div class="col-12 col-md-8 offset-md-2">
             <div class="card mb-3">
                 <div class="card-header bg-primary"></div>
                 <div class="card-body">
-                    <ul>
-                        <li>Ambil gambar melintang (potrait) untuk paparan lebih jelas</li>
+                    <h1 class="fw-bold mb-2">Kad Pengenalan Pemohon / Pemilik Perniagaan <span class="badge bg-danger">Wajib</span></h1>
+                    <ul class="doc-upload-tips">
+                        <li>Muat naik muka hadapan kad pengenalan sahaja</li>
                         <li>Pastikan tulisan & nombor jelas (tidak kabur)</li>
                         <li>Elakkan silau/pantulan cahaya dan bayang-bayang</li>
                     </ul>
-                    <hr>
-                    <video id="video" autoplay playsinline style="width:100%"></video>
-                    <canvas id="canvas" class="d-none"></canvas>
-                    <div class="d-grid gap-2 mt-2">
-                        <button type="button" id="capture" class="btn btn-success text-white">
-                            Tangkap Gambar
-                        </button>
-                    </div>
-                    <hr>
-                    <div class="row">
-                        <div class="col-6">
-                            <!-- IC PEMOHON -->
-                            <h6 class="fw-bold">Kad Pengenalan Pemohon <span class="text-white">(PERLU ADA)</span></h6>
-                            <img id="preview1" class="img-fluid mb-2 d-none"/>
-                            <div class="d-grid gap-2">
-                                <button type="button" class="btn btn-success text-white btn-sm" onclick="setTarget(1)">
-                                    Ambil / Tukar Gambar
-                                </button>
-                            </div>
-                            <input type="hidden" id="file_ic1" name="requestor_file_ic" required>
-                        </div>
-                        <div class="col-6">
-                            <!-- IC WAKIL -->
-                            <h6 class="fw-bold">Kad Pengenalan Wakil (JIKA ADA)</h6>
-                            <img id="preview2" class="img-fluid mb-2 d-none"/>
-                            <div class="d-grid gap-2">
-                                <button type="button" class="btn btn-success text-white btn-sm" onclick="setTarget(2)">
-                                    Ambil / Tukar Gambar
-                                </button>
-                            </div>
-                            <input type="hidden" id="file_ic2" name="representative_file_ic">
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="d-grid gap-2">
-                <button class="btn btn-primary" id="btn-submit" type="submit">
-                    Klik untuk Proses
-                </button>
-            </div>
-        </form>
-        <!-- DESKTOP VIEW -->
-        <form class="col-12 col-md-8 offset-md-2 d-none d-md-block" action="{{ url('permohonan/' . $ref_no . '/step4/store') }}" method="post" enctype="multipart/form-data">
-            @csrf
-            <input type="hidden" name="type" value="desktop">
-            <div class="card mb-3">
-                <div class="card-header bg-primary"></div>
-                <div class="card-body">
-                    <h1 class="fw-bold mb-3">Anda perlu memuat naik muka hadapan kad pengenalan pemohon / pemilik perniagaan.</h1>
-                    <div class="mb-3 row">
-                        <label class="col-sm-3 col-form-label">Kad Pengenalan Pemohon</label>
-                        <div class="col-sm-9">
-                            <input type="file" class="form-control" id="requestor_file_ic" name="requestor_file_ic" accept="image/*" capture="environment" required>
-                            <small style="color: grey; font-size: 80% !important">Format diterima: JPG/JPEG/PNG. Saiz maks: 5MB.</small>
-                        </div>
-                    </div>
+                    @include('application.partials.doc-upload', ['name' => 'requestor_file_ic', 'required' => true, 'requiredMessage' => 'Sila muat naik Kad Pengenalan pemohon.'])
                 </div>
             </div>
             <div class="card mb-3">
                 <div class="card-header bg-primary"></div>
                 <div class="card-body">
-                    <h1 class="fw-bold mb-3">Muat naik muka hadapan kad pengenalan wakil pemohon (Jika Ada)</h1>
-                    <div class="mb-3 row">
-                        <label class="col-sm-3 col-form-label">Kad Pengenalan Wakil Pemohon</label>
-                        <div class="col-sm-9">
-                            <input type="file" class="form-control" id="representative_file_ic" name="representative_file_ic" accept="image/*" capture="environment">
-                            <small style="color: grey; font-size: 80% !important">Format diterima: JPG/JPEG/PNG. Saiz maks: 5MB.</small>
-                        </div>
-                    </div>
+                    <h1 class="fw-bold mb-2">Kad Pengenalan Wakil Pemohon <span class="badge bg-secondary">Jika Ada</span></h1>
+                    @include('application.partials.doc-upload', ['name' => 'representative_file_ic'])
                 </div>
             </div>
+        </div>
+        <div class="col-12 col-md-8 offset-md-2">
             <div class="d-grid gap-2">
                 <button class="btn btn-primary" id="btn-submit" type="submit">
                     Klik untuk Proses
                 </button>
             </div>
-        </form>
-    </div>
+        </div>
+    </form>
     @else
     <form action="{{ url('permohonan/' . $ref_no . '/step4/store') }}" method="post" class="row mb-3" enctype="multipart/form-data">
         @csrf
@@ -188,7 +129,7 @@
                     @endif
                     <div class="d-grid gap-2">
                         <button class="btn btn-warning" id="btn-delete-ic" type="button">
-                            Klik untuk muat turun semula
+                            Klik untuk muat naik semula
                         </button>
                     </div>
                 </div>
@@ -196,7 +137,7 @@
         </div>
         <div class="col-12 col-md-8 offset-md-2">
             <div class="d-grid gap-2">
-                <button class="btn btn-primary" type="submit">
+                <button class="btn btn-primary" id="btn-submit" type="submit">
                     Klik untuk langkah ke 5
                 </button>
             </div>
@@ -207,18 +148,9 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/doc-upload.js') }}?v=1"></script>
 <script>
     $(document).ready(function() {
-        $('form[action$="step4/store"]').on('submit', function(e) {
-            if ($(this).data('submitted')) {
-                e.preventDefault();
-                return false;
-            }
-            $(this).data('submitted', true);
-            $(this).find('button[type="submit"]').prop('disabled', true)
-                .html('<span class="spinner-border spinner-border-sm me-2"></span>Sedang diproses...');
-        });
-
         $('#btn-delete-ic').on('click', function(e) {
             $.ajax({
                 url: "{{ url('ic/delete') . '/' . $ref_no }}",
@@ -227,68 +159,6 @@
                     location.reload();
                 }
             });
-        });
-    });
-</script>
-<script>
-    let currentTarget = 1; // default: IC Pemohon
-
-    const video = document.getElementById('video');
-    const canvas = document.getElementById('canvas');
-
-    navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-        audio: false
-    })
-    .then(stream => {
-        video.srcObject = stream;
-    })
-    .catch(err => {
-        console.error("Camera error:", err);
-    });
-
-    // SWITCH TARGET (1 or 2)
-    function setTarget(target) {
-        currentTarget = target;
-
-        Swal.fire({
-            text: target === 1 ? "Ambil gambar IC Pemohon" : "Ambil gambar IC Wakil",
-            icon: "info",
-            timer: 1200,
-            showConfirmButton: false
-        });
-    }
-
-    // CAPTURE
-    document.getElementById('capture').addEventListener('click', () => {
-
-        const ctx = canvas.getContext('2d');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        ctx.drawImage(video, 0, 0);
-
-        const imageData = canvas.toDataURL('image/png');
-
-        if (currentTarget === 1) {
-            document.getElementById('file_ic1').value = imageData;
-
-            let preview = document.getElementById('preview1');
-            preview.src = imageData;
-            preview.classList.remove('d-none');
-
-        } else {
-            document.getElementById('file_ic2').value = imageData;
-
-            let preview = document.getElementById('preview2');
-            preview.src = imageData;
-            preview.classList.remove('d-none');
-        }
-
-        Swal.fire({
-            text: "Gambar berjaya diambil",
-            icon: "success",
-            timer: 1000,
-            showConfirmButton: false
         });
     });
 </script>

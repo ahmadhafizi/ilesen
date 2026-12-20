@@ -6,12 +6,14 @@
     }
 </style>
 <link rel="stylesheet" href="{{ asset('css/pemohon.css') }}">
+<link rel="stylesheet" href="{{ asset('css/doc-upload.css') }}?v=2">
 @endpush
 @section('content')
 <div class="container">
     <br>
     @if(empty($agreement))
-    <div class="row mb-3">
+    <form class="row mb-3" id="form-agreement" action="{{ url('permohonan/' . $ref_no . '/step7/store') }}" method="post" enctype="multipart/form-data" data-loading-text="Dokumen premis sedang disemak. Proses ini mungkin mengambil masa sehingga 1 minit.">
+        @csrf
         <div class="col-12 col-md-8 offset-md-2">
             <div class="card mb-3">
                 <div class="card-header bg-primary"></div>
@@ -21,135 +23,62 @@
                 </div>
             </div>
         </div>
-        <form class="col-12 col-md-8 offset-md-2 d-block d-md-none mb-3" action="{{ url('permohonan/' . $ref_no . '/step7/store') }}" method="post" enctype="multipart/form-data">
-            @csrf
-            <input type="hidden" name="type" value="mobile">
+        <div class="col-12 col-md-8 offset-md-2">
             <div class="card mb-3">
                 <div class="card-header bg-primary"></div>
                 <div class="card-body">
-                    <h1 class="fw-bold mb-3">Jika anda pemilik premis (dokumen Penjanjian Jual Beli / Geran Tanah)</h1>
-                    <h1 class="fw-bold mb-3">Jika anda penyewa premis (dokumen Penjanjian Sewa)</h1>
-                    <small style="color: grey; font-size: 80% !important">Hanya muat naik muka depan dan jadual perjanjian sewa</small>
-                    <ul>
-                        <li>Pastikan tulisan & nombor jelas (tidak kabur)</li>
-                        <li>Elakkan silau/pantulan cahaya dan bayang-bayang</li>
+                    <h1 class="fw-bold mb-2">Dokumen Pemilik / Penyewa Premis <span class="badge bg-danger">Wajib</span></h1>
+                    <ul class="doc-upload-tips">
+                        <li>Pemilik premis: Perjanjian Jual Beli / Geran Tanah</li>
+                        <li>Penyewa premis: Perjanjian Sewa (muka depan dan jadual perjanjian sahaja)</li>
+                        <li>Pastikan tulisan & nombor jelas, tanpa silau atau bayang-bayang</li>
                     </ul>
-                    <hr>
-                    <video id="video" autoplay playsinline style="width:100%"></video>
-                    <canvas id="canvas" class="d-none"></canvas>
-                    <div class="d-grid gap-2 mt-2">
-                        <button type="button" id="capture" class="btn btn-success text-white">
-                            Tangkap Gambar
-                        </button>
-                    </div>
-                    <hr>
-                    <h5 class="fw-bold">Senarai Gambar <small class="text-muted">(Maksimum 10 gambar)</small></h5>
-                    <div id="image-list" class="row"></div>
+                    @include('application.partials.doc-upload', ['name' => 'file_agreements', 'multiple' => true, 'required' => true, 'requiredMessage' => 'Sila muat naik dokumen Pemilik / Penyewa Premis.'])
                 </div>
             </div>
+        </div>
+        @if(count($application_documents) > 0)
+        <div class="col-12 col-md-8 offset-md-2">
             <div class="card mb-3">
                 <div class="card-header bg-primary"></div>
                 <div class="card-body">
-                    <h1 class="fw-bold mb-3">Dokumen Tambahan</h1>
-                    @forelse($application_documents as $application_document)
-                    <div class="mb-3">
+                    <h1 class="fw-bold mb-3">Dokumen Tambahan <span class="badge bg-danger">Wajib</span></h1>
+                    @foreach($application_documents as $application_document)
+                    @php $is_done = in_array($application_document->id, $done_documents ?? []); @endphp
+                    <div class="ocr-doc mb-3 {{ $is_done ? 'is-done' : '' }}" data-document_id="{{ $application_document->id }}" data-name="{{ $application_document->document_name }}">
                         <div class="alert alert-info mb-2">
                             <i class="fas fa-info-circle"></i>
                             <span>Sila muat naik dokumen <b>{{ $application_document->document_name }}</b> untuk pengisian maklumat syarikat secara automatik.</span>
                         </div>
-                        <div id="ocrUploadArea-{{ $application_document->id }}">
-                            <div class="ocr-upload-btn" onclick="document.getElementById('fileApplicationDocument-{{ $application_document->id }}').click()">
-                                <i class="fas fa-file-alt"></i>
-                                <span class="upload-label" id="uploadLabel">Muat Naik Dokumen <b>{{ $application_document->document_name }}</b></span>
-                                <span class="upload-sub">JPG, PNG, PDF — Maks 5MB</span>
-                            </div>
-                            <input type="file" id="fileApplicationDocument-{{ $application_document->id }}" name="fileApplicationDocument" accept="image/*,application/pdf" style="display:none" data-document_id="{{ $application_document->id }}" onchange="prosesOCR(this)">
+                        <div class="ocr-upload-btn" role="button" tabindex="0" onclick="document.getElementById('fileApplicationDocument-{{ $application_document->id }}').click()">
+                            <i class="fas fa-file-alt"></i>
+                            <span class="upload-label">Muat Naik Dokumen <b>{{ $application_document->document_name }}</b></span>
+                            <span class="upload-sub">JPG, PNG atau PDF &middot; Maksimum 5MB</span>
                         </div>
-                        <div id="ocrProcessing-{{ $application_document->id }}" style="display:none">
-                            <div class="ocr-processing mt-2">
-                                <div class="ocr-spinner"></div>
-                                <div class="ocr-text">Sedang memproses <b>{{ $application_document->document_name }}</b> dengan AI...</div>
-                            </div>
+                        <input type="file" id="fileApplicationDocument-{{ $application_document->id }}" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" hidden data-document_id="{{ $application_document->id }}" onchange="prosesOCR(this)">
+                        <div class="ocr-processing mt-2" style="display:none">
+                            <div class="ocr-spinner"></div>
+                            <div class="ocr-text">Sedang memproses <b>{{ $application_document->document_name }}</b> dengan AI...</div>
                         </div>
-                        <div id="ocrResult-{{ $application_document->id }}" style="display:none">
-                            <div class="ocr-success mt-2">
-                                <i class="fas fa-check-circle"></i>
-                                <span>Maklumat <b>{{ $application_document->document_name }}</b> berjaya disemak! Sila lanjut seterusnya</span>
-                            </div>
+                        <div class="ocr-success mt-2" style="{{ $is_done ? '' : 'display:none' }}">
+                            <i class="fas fa-check-circle"></i>
+                            <span>Dokumen <b>{{ $application_document->document_name }}</b> berjaya disemak.</span>
+                            <button type="button" class="btn btn-link btn-sm ms-auto" onclick="document.getElementById('fileApplicationDocument-{{ $application_document->id }}').click()">Tukar</button>
                         </div>
                     </div>
-                    @empty
-                    Tiada
-                    @endforelse
+                    @endforeach
                 </div>
             </div>
+        </div>
+        @endif
+        <div class="col-12 col-md-8 offset-md-2">
             <div class="d-grid gap-2">
                 <button class="btn btn-primary" id="btn-submit" type="submit">
                     Klik untuk proses dokumen
                 </button>
             </div>
-        </form>
-        <form class="col-12 col-md-8 offset-md-2" action="{{ url('permohonan/' . $ref_no . '/step7/store') }}" method="post" enctype="multipart/form-data">
-            @csrf
-            <input type="hidden" name="type" value="desktop">
-            <div class="card mb-3">
-                <div class="card-header bg-primary"></div>
-                <div class="card-body">
-                    <h1 class="fw-bold mb-3">Jika anda pemilik premis (dokumen Penjanjian Jual Beli / Geran Tanah)</h1>
-                    <h1 class="fw-bold mb-3">Jika anda penyewa premis (dokumen Penjanjian Sewa)</h1>
-                    <small style="color: grey; font-size: 80% !important">Hanya muat naik muka depan dan jadual perjanjian sewa</small>
-                    <div class="mb-3 row">
-                        <label class="col-sm-6 col-form-label">Dokumen Pemilik / Penyewa Premis</label>
-                        <div class="col-sm-6">
-                            <input type="file" class="form-control" style="border-color: #dbdfe6; background-image: none;" name="file_agreements[]">
-                            <small style="color: grey; font-size: 80% !important">Format diterima: PDF. Saiz maks: 5MB.</small>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="card mb-3">
-                <div class="card-header bg-primary"></div>
-                <div class="card-body">
-                    <h1 class="fw-bold mb-3">Dokumen Tambahan</h1>
-                    @forelse($application_documents as $application_document)
-                    <div class="mb-3">
-                        <div class="alert alert-info mb-2">
-                            <i class="fas fa-info-circle"></i>
-                            <span>Sila muat naik dokumen <b>{{ $application_document->document_name }}</b> untuk pengisian maklumat syarikat secara automatik.</span>
-                        </div>
-                        <div id="ocrUploadArea-{{ $application_document->id }}">
-                            <div class="ocr-upload-btn" onclick="document.getElementById('fileApplicationDocument-{{ $application_document->id }}').click()">
-                                <i class="fas fa-file-alt"></i>
-                                <span class="upload-label" id="uploadLabel">Muat Naik Dokumen <b>{{ $application_document->document_name }}</b></span>
-                                <span class="upload-sub">JPG, PNG, PDF — Maks 5MB</span>
-                            </div>
-                            <input type="file" id="fileApplicationDocument-{{ $application_document->id }}" name="fileApplicationDocument" accept="image/*,application/pdf" style="display:none" data-document_id="{{ $application_document->id }}" onchange="prosesOCR(this)">
-                        </div>
-                        <div id="ocrProcessing-{{ $application_document->id }}" style="display:none">
-                            <div class="ocr-processing mt-2">
-                                <div class="ocr-spinner"></div>
-                                <div class="ocr-text">Sedang memproses <b>{{ $application_document->document_name }}</b> dengan AI...</div>
-                            </div>
-                        </div>
-                        <div id="ocrResult-{{ $application_document->id }}" style="display:none">
-                            <div class="ocr-success mt-2">
-                                <i class="fas fa-check-circle"></i>
-                                <span>Maklumat <b>{{ $application_document->document_name }}</b> berjaya disemak! Sila lanjut seterusnya</span>
-                            </div>
-                        </div>
-                    </div>
-                    @empty
-                    Tiada
-                    @endforelse
-                </div>
-            </div>
-            <div class="d-grid gap-2">
-                <button class="btn btn-primary" id="btn-submit" type="submit">
-                    Klik untuk proses dokumen
-                </button>
-            </div>
-        </form>
-    </div>
+        </div>
+    </form>
     @else
     <form class="row mb-3" action="{{ url('permohonan/' . $ref_no . '/step7/store') }}" method="post" enctype="multipart/form-data">
         @csrf
@@ -572,7 +501,7 @@
         </div>
         <div class="col-12 col-md-8 offset-md-2">
             <div class="d-grid gap-2">
-                <button class="btn btn-primary" type="submit">
+                <button class="btn btn-primary" id="btn-submit" type="submit">
                     Klik untuk langkah ke 8
                 </button>
             </div>
@@ -582,51 +511,39 @@
 </div>
 @endsection
 @push('scripts')
+<script src="{{ asset('js/doc-upload.js') }}?v=1"></script>
 <script>
-    @if(count($application_documents) > 0)
-    $('#btnSubmitD').prop('disabled', true);
-    @endif
-    function validateAgreements(input) {
-        const files = Array.from(input.files);
-        const fileList = document.getElementById('agreementFileList');
-        const maxSize = 5 * 1024 * 1024;
-        const allowedImages = ['image/jpeg', 'image/png', 'image/webp'];
-        const pdfFiles = files.filter(file => file.type === 'application/pdf');
-        fileList.innerHTML = '';
-        if (!files.length) return;
-        let error = '';
-        if (files.some(file => !allowedImages.includes(file.type) && file.type !== 'application/pdf')) error = 'Hanya JPG, PNG, WebP atau PDF dibenarkan.';
-        else if (files.some(file => file.size > maxSize)) error = 'Saiz setiap fail maksimum 5MB.';
-        else if (pdfFiles.length && files.length !== 1) error = 'Hanya satu PDF dibenarkan dan tidak boleh dicampur dengan gambar.';
-        else if (files.length > 10) error = 'Maksimum 10 gambar sahaja.';
-        if (error) {
-            input.value = '';
-            TOAST.error(error);
+    document.getElementById('form-agreement')?.addEventListener('submit', function (e) {
+        const pending = document.querySelector('.ocr-doc:not(.is-done)');
+        if (!e.defaultPrevented && pending) {
+            e.preventDefault();
+            Swal.fire({ icon: 'warning', text: 'Sila muat naik dokumen ' + pending.dataset.name + ' terlebih dahulu.' });
+        }
+    }, true);
+
+    async function prosesOCR(input) {
+        const box = input.closest('.ocr-doc');
+        const processing = box.querySelector('.ocr-processing');
+        const success = box.querySelector('.ocr-success');
+        const button = box.querySelector('.ocr-upload-btn');
+        if (!input.files.length) {
             return;
         }
-        files.forEach(file => {
-            const item = document.createElement('div');
-            item.className = 'alert alert-success py-2 mb-2';
-            item.textContent = file.name;
-            fileList.appendChild(item);
-        });
-    }
-    const agreementForm = document.getElementById('file_agreements')?.closest('form');
-    if (agreementForm) agreementForm.addEventListener('submit', function(event) {
-        const input = document.getElementById('file_agreements');
-        validateAgreements(input);
-        if (!input.files.length) {
-            event.preventDefault();
-            TOAST.error('Sila muat naik dokumen Pemilik / Penyewa Premis.');
-        }
-    });
-    async function prosesOCR(input) {
-        const document_id = input.dataset.document_id;
-        document.getElementById('ocrUploadArea-' + document_id).style.display = 'none';
-        document.getElementById('ocrProcessing-' + document_id).style.display = 'block';
+        let file;
         try {
-            var formData = new FormData();
-            formData.append('fileApplicationDocument', input.files[0]);
+            file = await DocUpload.prepare(input.files[0]);
+        } catch (message) {
+            input.value = '';
+            TOAST.error(message);
+            return;
+        }
+        box.classList.remove('is-done');
+        button.style.display = 'none';
+        success.style.display = 'none';
+        processing.style.display = 'flex';
+        try {
+            const formData = new FormData();
+            formData.append('fileApplicationDocument', file);
             formData.append('document_id', input.dataset.document_id);
             const data = await $.ajax({
                 url: "{{ url('/permohonan/' . $ref_no . '/processDocument') }}",
@@ -636,104 +553,18 @@
                 contentType: false,
                 headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
             });
-            if (data.status == 'success') {
-                document.getElementById('ocrProcessing-' + document_id).style.display = 'none';
-                document.getElementById('ocrResult-' + document_id).style.display = 'block';
-                $('#btnSubmitD').prop('disabled', false);
-            } else {
-                document.getElementById('ocrProcessing-' + document_id).style.display = 'none';
-                document.getElementById('ocrUploadArea-' + document_id).style.display = 'block';
-                input.value = '';
-                TOAST.error(data.message || 'Pemeriksaan gagal, sila cuba lagi.');
+            if (data.status != 'success') {
+                throw data.message;
             }
-        } catch(e) {
-            document.getElementById('ocrProcessing-' + document_id).style.display = 'none';
-            document.getElementById('ocrUploadArea-' + document_id).style.display = 'block';
+            box.classList.add('is-done');
+            success.style.display = 'flex';
+        } catch (e) {
+            button.style.display = '';
+            TOAST.error(typeof e === 'string' ? e : 'Pemeriksaan gagal, sila cuba lagi.');
+        } finally {
+            processing.style.display = 'none';
             input.value = '';
-            TOAST.error('Pemeriksaan gagal, sila cuba lagi.');
         }
-    }
-</script>
-<script>
-    const video = document.getElementById('video');
-    const canvas = document.getElementById('canvas');
-    const imageList = document.getElementById('image-list');
-
-    let images = []; // store base64 images
-    const MAX_IMAGES = 10;
-
-    // CAMERA INIT
-    navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-        audio: false
-    })
-    .then(stream => {
-        video.srcObject = stream;
-    })
-    .catch(err => {
-        console.error("Camera error:", err);
-    });
-
-    // CAPTURE IMAGE
-    document.getElementById('capture').addEventListener('click', () => {
-
-        if (images.length >= MAX_IMAGES) {
-            Swal.fire({
-                icon: 'warning',
-                text: 'Maksimum 10 gambar sahaja'
-            });
-            return;
-        } else {
-            Swal.fire({
-                icon: 'success',
-                text: 'Gambar Ditangkap',
-                timer: 1200,
-                showConfirmButton: false
-            });
-        }
-
-        const ctx = canvas.getContext('2d');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        ctx.drawImage(video, 0, 0);
-
-        const imageData = canvas.toDataURL('image/png');
-
-        images.push(imageData);
-
-        renderImages();
-    });
-
-    // RENDER IMAGE LIST
-    function renderImages() {
-        imageList.innerHTML = '';
-
-        images.forEach((img, index) => {
-
-            let col = document.createElement('div');
-            col.className = 'col-6 mb-3';
-
-            col.innerHTML = `
-                <div class="card">
-                    <img src="${img}" class="img-fluid">
-                    <div class="card-body p-2 text-center">
-                        <button type="button" class="btn btn-danger rounded pill text-white btn-sm" onclick="removeImage(${index})">
-                            Padam <svg class="nav-icon" style="height: 14px; width: 14px"><use xlink:href="{{ asset('coreui/vendors/@coreui/icons/svg/free.svg#cil-x-circle') }}"></use></svg>
-                        </button>
-                    </div>
-                </div>
-
-                <input type="hidden" name="file_agreements[]" value="${img}">
-            `;
-
-            imageList.appendChild(col);
-        });
-    }
-
-    // REMOVE IMAGE
-    function removeImage(index) {
-        images.splice(index, 1);
-        renderImages();
     }
 </script>
 @endpush

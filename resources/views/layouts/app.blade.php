@@ -16,7 +16,6 @@
         <link href="{{ asset('coreui/css/style.css') }}" rel="stylesheet">
         <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.3/jquery.min.js"></script>
         <script src="{{ asset('coreui/js/config.js') }}"></script>
-        <script src="{{ asset('coreui/js/color-modes.js') }}"></script>
         <link href="{{ asset('coreui/vendors/@coreui/chartjs/css/coreui-chartjs.css') }}" rel="stylesheet">
         <!-- Datatable -->
         <link href="https://cdn.datatables.net/1.10.22/css/jquery.dataTables.min.css" rel="stylesheet" type="text/css"/>
@@ -24,9 +23,12 @@
         <script src="https://cdn.datatables.net/1.13.3/js/jquery.dataTables.min.js"></script>
         <script src="https://cdn.datatables.net/buttons/1.6.5/js/dataTables.buttons.min.js" defer></script>
         <style>
+            html, body {
+                min-height: 100%;
+            }
             body {
                 font-family: 'Inter', sans-serif;
-                background: url('{{ asset("images/background-lg.png") }}');
+                background: #D9EBFA url('{{ asset("images/background-lg.png") }}') no-repeat center top fixed;
                 background-size: cover;
             }
             #page-loader{
@@ -57,7 +59,7 @@
             }
             @media only screen and (max-width: 768px) {
                 body {
-                    background: url('{{ asset("images/background-sm.png") }}');
+                    background: #D9EBFA url('{{ asset("images/background-sm.png") }}') no-repeat center top fixed;
                     background-size: cover;
                 }
             }
@@ -106,7 +108,6 @@
         <script src="{{ asset('coreui/vendors/chart.js/js/chart.umd.js') }}"></script>
         <script src="{{ asset('coreui/vendors/@coreui/chartjs/js/coreui-chartjs.js') }}"></script>
         <script src="{{ asset('coreui/vendors/@coreui/utils/js/index.js') }}"></script>
-        <script src="{{ asset('coreui/js/main.js') }}"></script>
         <link rel="stylesheet" href="{{ asset('fontawesome/css/all.min.css') }}">
         <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
@@ -121,9 +122,21 @@
             $(document).ready(function () {
                 $('#page-loader').css('display', 'none');
 
-                $('#btn-submit').on('click', function (e) {
+                $(document).on('submit', 'form', function (e) {
+                    var $form = $(this);
+                    if (e.isDefaultPrevented() || !$form.find('#btn-submit, .btn-submit').length) {
+                        return;
+                    }
+                    if ($form.data('submitted')) {
+                        e.preventDefault();
+                        return;
+                    }
+                    $form.data('submitted', true);
+                    setTimeout(function () {
+                        $form.find('button[type="submit"]').prop('disabled', true);
+                    });
                     Swal.fire({
-                        text: "Sedang diproses. Sila tunggu sebentar",
+                        text: $form.data('loading-text') || "Sedang diproses. Sila tunggu sebentar",
                         showConfirmButton: false,
                         allowOutsideClick: false,
                         imageUrl: "{{ asset('images/robot-loading.gif') }}",
@@ -131,15 +144,11 @@
                         imageHeight: 130
                     });
                 });
-                $('.btn-submit').on('click', function (e) {
-                    Swal.fire({
-                        text: "Sedang diproses. Sila tunggu sebentar",
-                        showConfirmButton: false,
-                        allowOutsideClick: false,
-                        imageUrl: "{{ asset('images/robot-loading.gif') }}",
-                        imageWidth: 130,
-                        imageHeight: 130
-                    });
+                $(window).on('pageshow', function (e) {
+                    if (e.originalEvent.persisted) {
+                        $('form').data('submitted', false).find('button[type="submit"]').prop('disabled', false);
+                        Swal.close();
+                    }
                 });
             });
             @if(Session::has('icon'))

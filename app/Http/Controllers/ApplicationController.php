@@ -28,6 +28,9 @@ use Twilio\Rest\Client as Twilio;
 
 class ApplicationController extends Controller
 {
+    private const UPLOAD_MIMES    = ['image/jpeg', 'image/png', 'application/pdf'];
+    private const UPLOAD_MAX_SIZE = 5242880;
+
     public function index(Request $request)
     {
         if (session()->has('ref_no')) {
@@ -276,192 +279,27 @@ class ApplicationController extends Controller
         $ic          = FileIC::where('application_id', $application->id)->first();
 
         if (empty($ic)) {
-            $apiKey   = config('app.chatgpt_api_key');
-            $endpoint = config('app.chatgpt_endpoint');
-            $model    = config('app.chatgpt_model');
+            $role = 'pemohon';
             DB::beginTransaction();
             try {
-                if ($request->hasFile('requestor_file_ic') || $request->input('requestor_file_ic')) {
-                    if ($request->type == 'mobile') {
-                        $requestor_file_ic = base64ToFile($request->input('requestor_file_ic'));
-                    } else {
-                        $requestor_file_ic = $request->file('requestor_file_ic');
-                    }
-                    $requestor_file_ic_ext       = $requestor_file_ic->getClientOriginalExtension();
-                    $requestor_file_ic_name      = random_str(5) . strtotime("now") . '-file-ic.' . $requestor_file_ic_ext;
-                    $requestor_file_ic_path      = 'ic/' . $requestor_file_ic_name;
-                    $requestor_file_ic_path      = $requestor_file_ic->storeAs('ic', $requestor_file_ic_name, 'public');
-                    $requestor_file_ic_full_path = Storage::disk('public')->path($requestor_file_ic_path);
+                $requestor_file_ic = $this->uploadedFiles($request->file('requestor_file_ic') ?? $request->input('requestor_file_ic'));
+                $this->readIc($requestor_file_ic[0], 'requestor', $application);
 
-                    $imageSize = getimagesize($requestor_file_ic_full_path);
-                    if ($imageSize === false) {
-                        throw new Exception('The uploaded file is not an image');
-                    }
-
-                    $input_message_ic = "";
-                    $content_ic       = [];
-                    $image_data_ic    = 'data:image/png;base64,' . base64_encode(file_get_contents($requestor_file_ic_full_path));
-                    $content_ic[]     = [
-                        "type"      => "image_url",
-                        "image_url" => [
-                            "url" => $image_data_ic,
-                        ],
-                    ];
-                    $filling_assistances = FillingAssistance::where('type', 'ic')->get();
-                    $rules               = "rules:\n";
-
-                    foreach ($filling_assistances as $filling_assistance) {
-                        $rules = $rules . $filling_assistance->rule . "\n";
-                    }
-
-                    $input_message_ic = "Find me the person name, the IC number, the gender whether it is Lelaki or Perempuan, and the postcode of the address. Verify the picture validity based on these $rules. Please response in the following json format:
-                    {
-                        'person_name': put the person name here,
-                        'identification_number': put the identification number here in this format XXXXXX-XX-XXXX,
-                        'person_gender': put the gender here as either Lelaki or Perempuan,
-                        'address_postcode': put the postcode of the address here,
-                        'is_valid': if valid return true, else return false
-                    }
-                        Otherwise, leave the person_name, identification_number, person_gender, and address_postcode empty/blank.
-                    ";
-
-                    $content_ic[] = [
-                        "type" => "text",
-                        "text" => $input_message_ic,
-                    ];
-                    $response_ic = Http::withHeaders([
-                        'Authorization' => 'Bearer ' . $apiKey,
-                        'Content-Type'  => 'application/json',
-                    ])->post($endpoint, [
-                        'model'    => $model,
-                        'messages' => [
-                            [
-                                'role'    => 'user',
-                                'content' => $content_ic,
-                            ],
-                        ],
-                    ]);
-                    if ($response_ic->successful()) {
-                        $data_ic = $response_ic->json()['choices'][0]['message']['content'] ?? 'No response';
-                        $data_ic = json_decode(trim($data_ic, "`json"), true);
-
-                        if ($data_ic['person_name'] != "" && $data_ic['identification_number'] != "" && $data_ic['person_gender'] != "" && $data_ic['address_postcode'] != "" && $data_ic['is_valid'] == "true") {
-                            $ic                 = new FileIC;
-                            $ic->role           = 'requestor';
-                            $ic->application_id = $application->id;
-                            $ic->file_path      = $requestor_file_ic_path;
-                            $ic->name           = $data_ic['person_name'];
-                            $ic->ic_no          = $data_ic['identification_number'];
-
-                            if ($ic->save()) {
-                                DB::commit();
-                            }
-
-                        } else {
-                            throw new Exception('Couldn’t verify the file as an identity card.');
-                        };
-                    } else {
-                        throw new Exception('Couldn’t verify the file as an identity card.');
-                    };
-                } else {
-                    throw new Exception('No file was found');
+                $representative_file_ic = $request->file('representative_file_ic') ?? $request->input('representative_file_ic');
+                if (!empty($representative_file_ic)) {
+                    $role = 'wakil pemohon';
+                    $this->readIc($this->uploadedFiles($representative_file_ic)[0], 'representative', $application);
                 }
 
-                if ($request->hasFile('representative_file_ic') || $request->input('representative_file_ic')) {
-                    if ($request->type == 'mobile') {
-                        $representative_file_ic = base64ToFile($request->input('representative_file_ic'));
-                    } else {
-                        $representative_file_ic = $request->file('representative_file_ic');
-                    }
-                    $representative_file_ic_ext       = $representative_file_ic->getClientOriginalExtension();
-                    $representative_file_ic_name      = random_str(5) . strtotime("now") . '-file-ic.' . $representative_file_ic_ext;
-                    $representative_file_ic_path      = 'ic/' . $representative_file_ic_name;
-                    $representative_file_ic_path      = $representative_file_ic->storeAs('ic', $representative_file_ic_name, 'public');
-                    $representative_file_ic_full_path = Storage::disk('public')->path($representative_file_ic_path);
-
-                    $imageSize = getimagesize($representative_file_ic_full_path);
-                    if ($imageSize === false) {
-                        throw new Exception('The uploaded file is not an image');
-                    }
-
-                    $input_message_ic = "";
-                    $content_ic       = [];
-                    $image_data_ic    = 'data:image/png;base64,' . base64_encode(file_get_contents($representative_file_ic_full_path));
-                    $content_ic[]     = [
-                        "type"      => "image_url",
-                        "image_url" => [
-                            "url" => $image_data_ic,
-                        ],
-                    ];
-                    $filling_assistances = FillingAssistance::where('type', 'ic')->get();
-                    $rules               = "rules:\n";
-
-                    foreach ($filling_assistances as $filling_assistance) {
-                        $rules = $rules . $filling_assistance->rule . "\n";
-                    }
-
-                    $input_message_ic = "Find me the person name, the IC number, the gender whether it is Lelaki or Perempuan, and the postcode of the address. Verify the picture validity based on these $rules. Please response in the following json format:
-                    {
-                        'person_name': put the person name here,
-                        'identification_number': put the identification number here in this format XXXXXX-XX-XXXX,
-                        'person_gender': put the gender here as either Lelaki or Perempuan,
-                        'address_postcode': put the postcode of the address here,
-                        'is_valid': if valid return true, else return false
-                    }
-                        Otherwise, leave the person_name, identification_number, person_gender, and address_postcode empty/blank.
-                    ";
-
-                    $content_ic[] = [
-                        "type" => "text",
-                        "text" => $input_message_ic,
-                    ];
-                    $response_ic = Http::withHeaders([
-                        'Authorization' => 'Bearer ' . $apiKey,
-                        'Content-Type'  => 'application/json',
-                    ])->post($endpoint, [
-                        'model'    => $model,
-                        'messages' => [
-                            [
-                                'role'    => 'user',
-                                'content' => $content_ic,
-                            ],
-                        ],
-                    ]);
-                    if ($response_ic->successful()) {
-                        $data_ic = $response_ic->json()['choices'][0]['message']['content'] ?? 'No response';
-                        $data_ic = json_decode(trim($data_ic, "`json"), true);
-
-                        if ($data_ic['person_name'] != "" && $data_ic['identification_number'] != "" && $data_ic['person_gender'] != "" && $data_ic['address_postcode'] != "" && $data_ic['is_valid'] == "true") {
-                            $ic                 = new FileIC;
-                            $ic->role           = 'representative';
-                            $ic->application_id = $application->id;
-                            $ic->file_path      = $representative_file_ic_path;
-                            $ic->name           = $data_ic['person_name'];
-                            $ic->ic_no          = $data_ic['identification_number'];
-
-                            if ($ic->save()) {
-                                DB::commit();
-                            }
-
-                        } else {
-                            throw new Exception('Couldn’t verify the file as an identity card.');
-                        };
-                    } else {
-                        throw new Exception('Couldn’t verify the file as an identity card.');
-                    };
-                }
-
+                DB::commit();
                 Session::flash('icon', 'success');
                 Session::flash('message', 'Langkah 4 (Maklumat phone dan emel)');
                 return redirect(url('/permohonan' . '/' . $ref_no . '/step4'));
             } catch (Exception $ex) {
                 DB::rollback();
                 \Log::info($ex->getMessage());
-                $message = 'Sila muat naik gambar Kad Pengenalan (MyKad) yang jelas dalam format JPG, PNG atau PDF.';
-
                 Session::flash('icon', 'error');
-                Session::flash('message', $message);
-
+                Session::flash('message', 'Sila muat naik Kad Pengenalan (MyKad) ' . $role . ' yang jelas dalam format JPG, PNG atau PDF (maksimum 5MB).');
                 return redirect()->back();
             }
         } else {
@@ -581,29 +419,25 @@ class ApplicationController extends Controller
             $business_address->zone           = strtoupper($request->zone);
             if ($business_address->save()) {
                 $business_address = Address::where('application_id', $application->id)->where('type', 'business')->first();
-                if ($request->zone == 1) {
-                    $zone = 'GOMBAK';
-                } elseif ($request->zone == 2) {
-                    $zone = 'SELAYANG';
-                } elseif ($request->zone == 3) {
-                    $zone = 'KEPONG';
-                } elseif ($request->zone == 4) {
-                    $zone = 'RAWANG';
-                }
+                $zones        = [1 => 'GOMBAK', 2 => 'SELAYANG', 3 => 'KEPONG', 4 => 'RAWANG'];
+                $zone         = $zones[$request->zone] ?? '';
                 $full_address = $business_address->unit . ', ' . $business_address->street . ', ' . $business_address->district . ', ' . $business_address->city . ', ' . $business_address->postcode;
-                $full_address .= $zone . ', Selangor, Malaysia';
+                $full_address .= ', ' . $zone . ', Selangor, Malaysia';
                 $api_key_map = "AIzaSyATJf0C-UF_gqQNFs-392OuRZiv-Ho0u2o";
-                $url_map     = "https://maps.googleapis.com/maps/api/geocode/json?address=" . urlencode($full_address) . "&key=" . $api_key_map;
 
-                $response_map = file_get_contents($url_map);
-                $data_map     = json_decode($response_map);
+                try {
+                    $data_map = Http::timeout(10)->get('https://maps.googleapis.com/maps/api/geocode/json', [
+                        'address' => $full_address,
+                        'key'     => $api_key_map,
+                    ])->json();
 
-                if ($data_map->status === "OK") {
-                    $lat                   = $data_map->results[0]->geometry->location->lat;
-                    $lng                   = $data_map->results[0]->geometry->location->lng;
-                    $business_address->lat = $lat;
-                    $business_address->lng = $lng;
-                    $business_address->save();
+                    if (($data_map['status'] ?? null) === "OK") {
+                        $business_address->lat = $data_map['results'][0]['geometry']['location']['lat'];
+                        $business_address->lng = $data_map['results'][0]['geometry']['location']['lng'];
+                        $business_address->save();
+                    }
+                } catch (Exception $ex) {
+                    \Log::info('Geocode failed: ' . $ex->getMessage());
                 }
                 Session::flash('icon', 'success');
                 Session::flash('message', 'Langkah 5 (Pastikan alamat anda betul)');
@@ -652,114 +486,8 @@ class ApplicationController extends Controller
         if (empty($ssm)) {
             DB::beginTransaction();
             try {
-                if (empty($request->file_ssms)) {
-                    throw new Exception('File not found');
-                }
-
-                if ($request->type == 'desktop') {
-                    $validator = Validator::make($request->all(), [
-                        'file_ssms'   => 'required',
-                        'file_ssms.*' => 'file|mimes:pdf,jpeg,png,jpg',
-                    ]);
-                    if ($validator->fails()) {
-                        throw new Exception('Validation failed');
-                    }
-                }
-
-                $apiKey          = config('app.chatgpt_api_key');
-                $endpoint        = config('app.chatgpt_endpoint');
-                $model           = config('app.chatgpt_model');
-                $file_path_array = [];
-                $pdfPath         = null;
-
-                if ($request->type == 'mobile') {
-                    // 📱 MOBILE → IMAGES → COMBINE INTO PDF
-                    $images = [];
-
-                    foreach ($request->file_ssms as $file_ssm) {
-                        $file_ssm = base64ToFile($file_ssm);
-                        $ext      = strtolower($file_ssm->getClientOriginalExtension());
-
-                        $name              = random_str(5) . strtotime("now") . '-file-ssm.' . $ext;
-                        $path              = $file_ssm->storeAs('ssm', $name, 'public');
-                        $full              = Storage::disk('public')->path($path);
-                        $file_path_array[] = $path;
-
-                        $data     = file_get_contents($full);
-                        $base64   = 'data:image/' . ($ext == 'jpg' ? 'jpeg' : $ext) . ';base64,' . base64_encode($data);
-                        $images[] = $base64;
-                    }
-
-                    $pdf = Pdf::loadView('pdf.ssm-images', [
-                        'images' => $images,
-                    ])->setPaper('a4', 'portrait');
-
-                    $pdf->setOptions([
-                        'isRemoteEnabled' => true,
-                    ]);
-
-                    $pdfName = 'ssm_combined_' . time() . '.pdf';
-                    $pdfPath = storage_path('app/public/ssm/' . $pdfName);
-                    $pdf->save($pdfPath);
-
-                } else {
-                    // 💻 DESKTOP → PDF OR IMAGES
-                    $images = [];
-
-                    foreach ($request->file_ssms as $file_ssm) {
-                        $ext = strtolower($file_ssm->getClientOriginalExtension());
-
-                        $name              = random_str(5) . strtotime("now") . '-file-ssm.' . $ext;
-                        $path              = $file_ssm->storeAs('ssm', $name, 'public');
-                        $full              = Storage::disk('public')->path($path);
-                        $file_path_array[] = $path;
-
-                        if ($ext == 'pdf') {
-                            if (!$pdfPath) {
-                                $pdfPath = $full;
-                            }
-                        } else {
-                            $data     = file_get_contents($full);
-                            $base64   = 'data:image/' . ($ext == 'jpg' ? 'jpeg' : $ext) . ';base64,' . base64_encode($data);
-                            $images[] = $base64;
-                        }
-                    }
-
-                    // If no PDF uploaded, convert images into PDF
-                    if (!$pdfPath && !empty($images)) {
-                        $pdf = Pdf::loadView('pdf.ssm-images', [
-                            'images' => $images,
-                        ])->setPaper('a4', 'portrait');
-
-                        $pdf->setOptions([
-                            'isRemoteEnabled' => true,
-                        ]);
-
-                        $pdfName = 'ssm_combined_' . time() . '.pdf';
-                        $pdfPath = storage_path('app/public/ssm/' . $pdfName);
-                        $pdf->save($pdfPath);
-                    }
-                }
-
-                if (!$pdfPath || !file_exists($pdfPath)) {
-                    throw new Exception('PDF generation failed');
-                }
-
-                $uploadResponse = Http::withHeaders([
-                    'Authorization' => 'Bearer ' . $apiKey,
-                ])->attach(
-                    'file',
-                    fopen($pdfPath, 'r'),
-                    basename($pdfPath)
-                )->post('https://api.openai.com/v1/files', [
-                    'purpose' => 'assistants',
-                ]);
-
-                if (!$uploadResponse->successful()) {
-                    throw new Exception('Failed to upload PDF to OpenAI.');
-                }
-
-                $response_file_upload = $uploadResponse->json()['id'];
+                $stored          = $this->storeUploads($this->uploadedFiles($request->file_ssms), 'ssm', 'ssm');
+                $file_path_array = array_column($stored, 'path');
 
                 $prompt = "You are an AI document verification and information extraction system specializing in Malaysian registration documents.
                     Examine ALL pages and images of the uploaded PDF to determine whether it is an official registration or corporate information document issued by ANY of these THREE Malaysian authorities:
@@ -896,45 +624,9 @@ class ApplicationController extends Controller
                     The above is the required field structure. Replace all placeholder values with extracted information. Use null when information is unavailable.
                 ";
 
-                $content = [
-                    [
-                        'type'    => 'input_file',
-                        'file_id' => $response_file_upload,
-                    ],
-                    [
-                        "type" => "input_text",
-                        "text" => $prompt,
-                    ],
-                ];
+                $data_ssm = $this->askAiWithPdfs($this->aiPdfPaths($stored, 'pdf.ssm-images', 'ssm'), $prompt);
 
-                $response_pdf_input = Http::withHeaders([
-                    'Authorization' => 'Bearer ' . $apiKey,
-                    'Content-Type'  => 'application/json',
-                ])->post('https://api.openai.com/v1/responses', [
-                    'model' => $model,
-                    'input' => [
-                        [
-                            'role'    => 'user',
-                            'content' => $content,
-                        ],
-                    ],
-                ]);
-
-                if (!$response_pdf_input->successful()) {
-                    throw new Exception('AI analysis failed: ' . json_encode($response_pdf_input->json()));
-                }
-
-                $response_json = $response_pdf_input->json();
-                $data_ssm      = $response_json['output'][0]['content'][0]['text'] ?? null;
-
-                if (!$data_ssm) {
-                    throw new Exception('Couldn’t verify the file as an SSM file.');
-                }
-
-                $data_ssm = preg_replace('/^```json|```$/', '', $data_ssm);
-                $data_ssm = json_decode(trim($data_ssm), true);
-
-                if (!$data_ssm || $data_ssm['is_ssm_document'] == false) {
+                if (!$data_ssm || !$this->aiTrue($data_ssm['is_ssm_document'] ?? false)) {
                     throw new Exception('Couldn’t verify the file as an SSM file.');
                 }
 
@@ -964,12 +656,11 @@ class ApplicationController extends Controller
                 DB::rollback();
                 \Log::info($ex->getMessage());
                 Session::flash('icon', 'error');
-                Session::flash('message', 'Sila muat naik dokumen rasmi SSM yang jelas.');
+                Session::flash('message', 'Sila muat naik dokumen rasmi SSM yang jelas dalam format JPG, PNG atau PDF (maksimum 5MB setiap fail).');
                 return redirect()->back();
             }
 
         } else {
-            // 🔹 your existing logic unchanged
             $mail_address = Address::where('application_id', $application->id)->where('type', 'mail')->first();
 
             if (empty($mail_address)) {
@@ -1052,6 +743,7 @@ class ApplicationController extends Controller
         if (!empty($application_documents)) {
             $data['application_documents'] = $application_documents;
         }
+        $data['done_documents'] = FileApplicationDocument::where('application_id', $application->id)->pluck('application_document_id')->all();
         $address = Address::where('application_id', $application->id)->where('type', 'business')->first();
         if ($address->location == 'KOMERSIAL') {
             $fee = 50;
@@ -1071,73 +763,19 @@ class ApplicationController extends Controller
         if (empty($file_agreement)) {
             DB::beginTransaction();
             try {
-                if (empty($request->file_agreements)) {
-                    throw new Exception('File not found');
+                $license_ids       = ApplicationLicense::where('application_id', $application->id)->pluck('license_id');
+                $required_docs     = ApplicationDocument::whereIn('license_id', $license_ids)->where('is_active', 1)->pluck('id');
+                $uploaded_docs     = FileApplicationDocument::where('application_id', $application->id)->whereIn('application_document_id', $required_docs)->count();
+                if ($uploaded_docs < count($required_docs)) {
+                    DB::rollback();
+                    Session::flash('icon', 'error');
+                    Session::flash('message', 'Sila muat naik semua Dokumen Tambahan terlebih dahulu.');
+                    return redirect()->back();
                 }
 
-                if ($request->type == 'desktop') {
-                    $validator = Validator::make($request->all(), [
-                        'file_agreements'   => 'required',
-                        'file_agreements.*' => 'file|mimes:pdf,jpeg,png,jpg',
-                    ]);
-                    if ($validator->fails()) {
-                        throw new Exception('Validation failed');
-                    }
-                }
+                $stored          = $this->storeUploads($this->uploadedFiles($request->file_agreements), 'agreement', 'agreement');
+                $file_path_array = array_column($stored, 'path');
 
-                $apiKey          = config('app.chatgpt_api_key');
-                $model           = config('app.chatgpt_model');
-                $file_path_array = [];
-                $pdfPath         = null;
-
-                if ($request->type == 'mobile') {
-                    $images = [];
-                    foreach ($request->file_agreements as $file_agreement) {
-                        $file_agreement    = base64ToFile($file_agreement);
-                        $name              = random_str(5) . strtotime("now") . '-file-agreement.png';
-                        $path              = $file_agreement->storeAs('agreement', $name, 'public');
-                        $full              = Storage::disk('public')->path($path);
-                        $file_path_array[] = $path;
-                        $data              = file_get_contents($full);
-                        $base64            = 'data:image/png;base64,' . base64_encode($data);
-                        $images[]          = $base64;
-                    }
-                    $pdf = Pdf::loadView('pdf.agreement-images', [
-                        'images' => $images,
-                    ])->setPaper('a4', 'portrait');
-                    $pdf->setOptions([
-                        'isRemoteEnabled' => true,
-                    ]);
-                    $pdfName = 'agreement_combined_' . time() . '.pdf';
-                    $pdfPath = storage_path('app/public/agreement/' . $pdfName);
-                    $pdf->save($pdfPath);
-                } else {
-                    foreach ($request->file_agreements as $file_agreement) {
-                        $ext               = $file_agreement->getClientOriginalExtension();
-                        $name              = random_str(5) . strtotime("now") . '-file-agreement.' . $ext;
-                        $path              = $file_agreement->storeAs('agreement', $name, 'public');
-                        $full              = Storage::disk('public')->path($path);
-                        $file_path_array[] = $path;
-                        if (!$pdfPath) {
-                            $pdfPath = $full;
-                        }
-                    }
-                }
-                if (!$pdfPath || !file_exists($pdfPath)) {
-                    throw new Exception('PDF generation failed');
-                }
-                $response_file_upload = Http::withHeaders([
-                    'Authorization' => 'Bearer ' . $apiKey,
-                ])->attach(
-                    'file',
-                    fopen($pdfPath, 'r'),
-                    basename($pdfPath)
-                )->post('https://api.openai.com/v1/files', [
-                    'purpose' => 'assistants',
-                ]);
-                if (!$response_file_upload->successful()) {
-                    throw new Exception('File upload failed: ' . json_encode($response_file_upload->json()));
-                }
                 $buyers = '';
                 if (!empty($application->name)) {
                     $buyers .= $application->name;
@@ -1151,35 +789,12 @@ class ApplicationController extends Controller
                     $buyers .= ', ' . $representative->name;
                 }
                 $prompt  = "You are analyzing scanned legal sale agreement documents.\nThe user has provided a list of potential buyer names.\n\nYour task:\n1. Read the documents carefully.\n2. Identify the official Purchaser/Buyer in the agreements.\n3. Compare the detected buyer with the provided list.\n\nIf ANY name from the provided list matches the buyer in ANY of the agreements, return true.\nIf NONE of the names match ANY of the buyer in the agreements, return false.\n\nThe buyer in the agreements may be:\nAn individual's full name, or a company's registered name\nIf the purchaser cannot be confidently identified, return false.\n\nBuyer list:\n$buyers\nOn the document where the condition is valid, check if the document contains an expiration date, validity period, or deadline\n\nReturn ONLY valid JSON in this exact format:{\"valid\": \"true\", \"expiration_date\": \"YYYY-MM-DD or null\"}";
-                $content = [
-                    [
-                        'type'    => 'input_file',
-                        'file_id' => $response_file_upload['id'],
-                    ],
-                    [
-                        "type" => "input_text",
-                        "text" => $prompt,
-                    ],
-                ];
-                $response_pdf_input = Http::withHeaders([
-                    'Authorization' => 'Bearer ' . $apiKey,
-                    'Content-Type'  => 'application/json',
-                ])->post('https://api.openai.com/v1/responses', [
-                    'model' => $model,
-                    'input' => [
-                        [
-                            'role'    => 'user',
-                            'content' => $content,
-                        ],
-                    ],
-                ]);
-                $data_agreement = $response_pdf_input->json()['output'][0]['content'][0]['text'];
-                $data_agreement = json_decode(trim($data_agreement, "`json"), true);
-                if ($data_agreement['valid'] == 'true') {
+                $data_agreement = $this->askAiWithPdfs($this->aiPdfPaths($stored, 'pdf.agreement-images', 'agreement'), $prompt);
+                if (!empty($data_agreement) && $this->aiTrue($data_agreement['valid'] ?? false)) {
                     $file_agreement                  = new FileAgreement;
                     $file_agreement->application_id  = $application->id;
-                    $file_agreement->valid           = $data_agreement['valid'];
-                    $file_agreement->expiration_date = $data_agreement['expiration_date'];
+                    $file_agreement->valid           = 'true';
+                    $file_agreement->expiration_date = strtotime($data_agreement['expiration_date'] ?? '') ? date('Y-m-d', strtotime($data_agreement['expiration_date'])) : null;
                     $file_agreement->file_path_array = json_encode($file_path_array);
                     if ($file_agreement->save()) {
                         DB::commit();
@@ -1195,7 +810,7 @@ class ApplicationController extends Controller
             } catch (Exception $ex) {
                 DB::rollback();
                 \Log::info($ex->getMessage());
-                $message = 'Sila muat naik dokumen rasmi pemilik / penyewa premis yang jelas dalam format PDF, JPG atau PNG.';
+                $message = 'Sila muat naik dokumen rasmi pemilik / penyewa premis yang jelas dalam format JPG, PNG atau PDF (maksimum 5MB setiap fail).';
                 Session::flash('icon', 'error');
                 Session::flash('message', $message);
                 return redirect()->back();
@@ -1290,99 +905,16 @@ class ApplicationController extends Controller
             abort(404);
         }
 
-        $apiKey          = config('app.chatgpt_api_key');
-        $endpoint        = config('app.chatgpt_endpoint');
-        $model           = config('app.chatgpt_model');
-        $file_path_array = [];
-        $pdfPath         = null;
         DB::beginTransaction();
         try {
-            if (!$request->hasFile('fileApplicationDocument')) {
-                throw new Exception('No file was found');
+            if (empty($application_document)) {
+                throw new Exception('Document not found');
             }
-            $file = $request->file('fileApplicationDocument');
-            if (strtolower($file->getClientOriginalExtension()) != 'pdf') {
-                $images            = [];
-                $file_document     = $request->fileApplicationDocument;
-                $name              = random_str(5) . time() . '-file-' . $application_document->document_code . '.png';
-                $path              = $file_document->storeAs('application_document', $name, 'public');
-                $full              = Storage::disk('public')->path($path);
-                $file_path_array[] = $path;
-                $data              = file_get_contents($full);
-                $base64            = 'data:image/png;base64,' . base64_encode($data);
-                $images[]          = $base64;
-                $pdf               = Pdf::loadView('pdf.application-doc-images', [
-                    'images' => $images,
-                ])->setPaper('a4', 'portrait');
-                $pdf->setOptions([
-                    'isRemoteEnabled' => true,
-                ]);
-                $pdfName = 'combined_' . random_str(5) . time() . '-file-' . $application_document->document_code . '.pdf';
-                $pdfPath = storage_path('app/public/application_document/' . $pdfName);
-                $pdf->save($pdfPath);
-            } else {
-                $file_document     = $request->fileApplicationDocument;
-                $ext               = $file_document->getClientOriginalExtension();
-                $name              = random_str(5) . strtotime("now") . '-file-' . $application_document->document_code . '.' . $ext;
-                $path              = $file_document->storeAs('application_document', $name, 'public');
-                $full              = Storage::disk('public')->path($path);
-                $file_path_array[] = $path;
-                if (!$pdfPath) {
-                    $pdfPath = $full;
-                }
-            }
+            $stored          = $this->storeUploads($this->uploadedFiles($request->file('fileApplicationDocument')), 'application_document', $application_document->document_code);
+            $file_path_array = array_column($stored, 'path');
+            $data_document1  = $this->askAiWithPdfs($this->aiPdfPaths($stored, 'pdf.application-doc-images', 'application_document'), $application_document->prompt_ai);
 
-            $uploadResponse = Http::withHeaders([
-                'Authorization' => 'Bearer ' . $apiKey,
-            ])->attach(
-                'file',
-                fopen($pdfPath, 'r'),
-                basename($pdfPath)
-            )->post('https://api.openai.com/v1/files', [
-                'purpose' => 'assistants',
-            ]);
-
-            if (!$uploadResponse->successful()) {
-                throw new Exception('Failed to upload PDF to OpenAI.');
-            }
-            $response_file_upload = $uploadResponse->json()['id'];
-            $prompt               = $application_document->prompt_ai;
-
-            $content = [
-                [
-                    'type'    => 'input_file',
-                    'file_id' => $response_file_upload,
-                ],
-                [
-                    "type" => "input_text",
-                    "text" => $prompt,
-                ],
-            ];
-
-            $response_pdf_input = Http::withHeaders([
-                'Authorization' => 'Bearer ' . $apiKey,
-                'Content-Type'  => 'application/json',
-            ])->post('https://api.openai.com/v1/responses', [
-                'model' => $model,
-                'input' => [
-                    [
-                        'role'    => 'user',
-                        'content' => $content,
-                    ],
-                ],
-            ]);
-
-            if (!$response_pdf_input->successful()) {
-                throw new Exception('AI analysis failed: ' . json_encode($response_pdf_input->json()));
-            }
-
-            $response_json  = $response_pdf_input->json();
-            $data_document1 = $response_json['output'][0]['content'][0]['text'] ?? null;
-
-            $data_document1 = preg_replace('/^```json|```$/', '', $data_document1);
-            $data_document1 = json_decode(trim($data_document1), true);
-
-            if (!$data_document1 || $data_document1['is_legit_document'] == false) {
+            if (!$data_document1 || !$this->aiTrue($data_document1['is_legit_document'] ?? false)) {
                 throw new Exception('Couldn’t verify the file as legit file.');
             }
 
@@ -1402,8 +934,189 @@ class ApplicationController extends Controller
             DB::rollback();
             \Log::info($ex->getMessage());
             $data_document['status']  = 'failed';
-            $data_document['message'] = $ex->getMessage();
+            $data_document['message'] = 'Dokumen ' . ($application_document->document_name ?? '') . ' tidak dapat disahkan. Sila muat naik dokumen yang jelas dalam format JPG, PNG atau PDF (maksimum 5MB).';
             return $data_document;
         }
+    }
+
+    private function uploadedFiles($items)
+    {
+        $files = [];
+        foreach (array_filter(is_array($items) ? $items : [$items]) as $item) {
+            $file = $item instanceof UploadedFile ? $item : base64ToFile($item);
+            if (!$file->isValid() || $file->getSize() > self::UPLOAD_MAX_SIZE || !in_array($file->getMimeType(), self::UPLOAD_MIMES)) {
+                throw new Exception('Rejected upload: ' . $file->getClientOriginalName());
+            }
+            $files[] = $file;
+        }
+        if (empty($files)) {
+            throw new Exception('No file was found');
+        }
+        return $files;
+    }
+
+    private function storeUploads(array $files, $folder, $suffix)
+    {
+        $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'application/pdf' => 'pdf'];
+        $stored     = [];
+        foreach ($files as $file) {
+            $mime     = $file->getMimeType();
+            $path     = $file->storeAs($folder, random_str(5) . strtotime("now") . '-file-' . $suffix . '.' . $extensions[$mime], 'public');
+            $stored[] = [
+                'path' => $path,
+                'full' => Storage::disk('public')->path($path),
+                'mime' => $mime,
+            ];
+        }
+        return $stored;
+    }
+
+    private function aiPdfPaths(array $stored, $view, $folder)
+    {
+        $pdfs   = [];
+        $images = [];
+        foreach ($stored as $file) {
+            if ($file['mime'] == 'application/pdf') {
+                $pdfs[] = $file['full'];
+            } else {
+                $images[] = 'data:' . $file['mime'] . ';base64,' . base64_encode(file_get_contents($file['full']));
+            }
+        }
+        if (!empty($images)) {
+            $pdfPath = storage_path('app/public/' . $folder . '/combined_' . random_str(5) . time() . '.pdf');
+            $pdf     = Pdf::loadView($view, ['images' => $images])->setPaper('a4', 'portrait');
+            $pdf->setOptions(['isRemoteEnabled' => true]);
+            $pdf->save($pdfPath);
+            $pdfs[] = $pdfPath;
+        }
+        return $pdfs;
+    }
+
+    private function askAiWithPdfs(array $pdfPaths, $prompt)
+    {
+        $apiKey   = config('app.chatgpt_api_key');
+        $file_ids = [];
+        try {
+            foreach ($pdfPaths as $pdfPath) {
+                $upload = Http::timeout(60)->withHeaders([
+                    'Authorization' => 'Bearer ' . $apiKey,
+                ])->attach('file', fopen($pdfPath, 'r'), basename($pdfPath))->post('https://api.openai.com/v1/files', [
+                    'purpose' => 'assistants',
+                ]);
+                if (!$upload->successful()) {
+                    throw new Exception('Failed to upload PDF to OpenAI: ' . $upload->body());
+                }
+                $file_ids[] = $upload->json()['id'];
+            }
+
+            $content = [];
+            foreach ($file_ids as $file_id) {
+                $content[] = ['type' => 'input_file', 'file_id' => $file_id];
+            }
+            $content[] = ['type' => 'input_text', 'text' => $prompt];
+
+            $response = Http::timeout(120)->withHeaders([
+                'Authorization' => 'Bearer ' . $apiKey,
+                'Content-Type'  => 'application/json',
+            ])->post('https://api.openai.com/v1/responses', [
+                'model' => config('app.chatgpt_model'),
+                'input' => [
+                    [
+                        'role'    => 'user',
+                        'content' => $content,
+                    ],
+                ],
+            ]);
+            if (!$response->successful()) {
+                throw new Exception('AI analysis failed: ' . $response->body());
+            }
+
+            $message = collect($response->json()['output'] ?? [])->firstWhere('type', 'message');
+            return $this->decodeAiJson($message['content'][0]['text'] ?? null);
+        } finally {
+            foreach ($file_ids as $file_id) {
+                try {
+                    Http::timeout(10)->withHeaders(['Authorization' => 'Bearer ' . $apiKey])->delete('https://api.openai.com/v1/files/' . $file_id);
+                } catch (Exception $ex) {
+                    \Log::info('OpenAI file delete failed: ' . $ex->getMessage());
+                }
+            }
+        }
+    }
+
+    private function readIc(UploadedFile $file, $role, $application)
+    {
+        $stored = $this->storeUploads([$file], 'ic', 'ic')[0];
+        $rules  = "rules:\n" . FillingAssistance::where('type', 'ic')->pluck('rule')->implode("\n") . "\n";
+        $prompt = "Find me the person name, the IC number, the gender whether it is Lelaki or Perempuan, and the postcode of the address. Verify the picture validity based on these $rules. Please response in the following json format:
+                    {
+                        'person_name': put the person name here,
+                        'identification_number': put the identification number here in this format XXXXXX-XX-XXXX,
+                        'person_gender': put the gender here as either Lelaki or Perempuan,
+                        'address_postcode': put the postcode of the address here,
+                        'is_valid': if valid return true, else return false
+                    }
+                        Otherwise, leave the person_name, identification_number, person_gender, and address_postcode empty/blank.
+                    ";
+
+        if ($stored['mime'] == 'application/pdf') {
+            $data_ic = $this->askAiWithPdfs([$stored['full']], $prompt);
+        } else {
+            $response_ic = Http::timeout(60)->withHeaders([
+                'Authorization' => 'Bearer ' . config('app.chatgpt_api_key'),
+                'Content-Type'  => 'application/json',
+            ])->post(config('app.chatgpt_endpoint'), [
+                'model'    => config('app.chatgpt_model'),
+                'messages' => [
+                    [
+                        'role'    => 'user',
+                        'content' => [
+                            [
+                                'type'      => 'image_url',
+                                'image_url' => ['url' => 'data:' . $stored['mime'] . ';base64,' . base64_encode(file_get_contents($stored['full']))],
+                            ],
+                            [
+                                'type' => 'text',
+                                'text' => $prompt,
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+            if (!$response_ic->successful()) {
+                throw new Exception('AI analysis failed: ' . $response_ic->body());
+            }
+            $data_ic = $this->decodeAiJson($response_ic->json()['choices'][0]['message']['content'] ?? null);
+        }
+
+        $missing = array_filter(['person_name', 'identification_number', 'person_gender', 'address_postcode'], function ($key) use ($data_ic) {
+            return empty($data_ic[$key]);
+        });
+        if (!empty($missing) || !$this->aiTrue($data_ic['is_valid'] ?? false)) {
+            throw new Exception('Couldn’t verify the file as an identity card. Missing: ' . implode(', ', $missing) . '; is_valid: ' . json_encode($data_ic['is_valid'] ?? null));
+        }
+
+        $ic                 = new FileIC;
+        $ic->role           = $role;
+        $ic->application_id = $application->id;
+        $ic->file_path      = $stored['path'];
+        $ic->name           = $data_ic['person_name'];
+        $ic->ic_no          = $data_ic['identification_number'];
+        $ic->save();
+        return $ic;
+    }
+
+    private function decodeAiJson($text)
+    {
+        if (empty($text)) {
+            return null;
+        }
+        $text = preg_replace('/^```(?:json)?|```$/m', '', trim($text));
+        return json_decode(trim($text), true);
+    }
+
+    private function aiTrue($value)
+    {
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 }

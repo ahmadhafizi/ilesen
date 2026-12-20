@@ -32,7 +32,7 @@
                 <div class="card-header bg-primary"></div>
                 <div class="card-body">
                     <div class="mb-3 row">
-                        <label class="col-sm-12 form-label fw-bold">Pilih jenis-jenis peniagaan yang dijalankan:</label>
+                        <label class="col-sm-12 form-label fw-bold">Pilih jenis-jenis perniagaan yang dijalankan:</label>
                         <div class="col-sm-12">
                             <select class="form-control" id="select-license" name="activity_desc">
                                 <option value=""></option>

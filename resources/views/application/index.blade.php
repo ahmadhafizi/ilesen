@@ -40,11 +40,11 @@
                         <li>Kad Pengenalan / Passport pemohon</li>
                         <li>Dokumen pendaftaran perniagaan SSM. Anda boleh dapatkan dari:
                             <ul>
-                                <li>mydata-ssm.gom.my</li>
+                                <li>mydata-ssm.com.my</li>
                                 <li>ssm-einfo.my</li>
                             </ul>
                         </li>
-                        <li>Jika anda pemilik premis (dokumen Penjanjian Jual Beli / Geran Tanah), Jika anda penyewa premis (dokumen Penjanjian Sewa)</li>
+                        <li>Jika anda pemilik premis (dokumen Perjanjian Jual Beli / Geran Tanah), Jika anda penyewa premis (dokumen Perjanjian Sewa)</li>
                     </ol>
                     <br>
                     <h5 class="fw-bold mb-3">Cara Memohon</h5>

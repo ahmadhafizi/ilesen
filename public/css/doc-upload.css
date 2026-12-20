@@ -1,0 +1,94 @@
+.doc-upload-zone {
+    border: 2px dashed #C5BFF7;
+    border-radius: 14px;
+    background: #F7F5FF;
+    padding: 1.25rem 1rem;
+    text-align: center;
+    transition: all 0.2s;
+}
+.doc-upload-zone.is-dragover {
+    border-color: #5A4BEA;
+    background: rgba(90, 75, 234, 0.08);
+}
+.doc-upload-icon {
+    font-size: 2rem !important;
+    color: #5A4BEA;
+    margin-bottom: 0.25rem;
+}
+.doc-upload-title {
+    color: #2E2E3A;
+    font-weight: 600;
+}
+.doc-upload-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 0.5rem 0;
+}
+.doc-upload-buttons .btn {
+    flex: 0 1 180px;
+}
+.doc-upload-hint {
+    font-size: 80% !important;
+    color: #6B6B80;
+}
+.doc-upload.has-files .doc-upload-icon {
+    display: none;
+}
+.doc-upload.is-full .doc-upload-zone {
+    display: none;
+}
+.doc-upload-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+}
+.doc-upload.has-files .doc-upload-list {
+    margin-top: 0.75rem;
+}
+.doc-upload-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem;
+    border: 1px solid #E4E2F5;
+    border-radius: 10px;
+    background: #fff;
+}
+.doc-upload-thumb {
+    width: 56px;
+    height: 56px;
+    flex: 0 0 56px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: #FDECEC;
+    color: #D93025;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem !important;
+}
+.doc-upload-meta {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+.doc-upload-name {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.doc-upload-size {
+    font-size: 80% !important;
+    color: #6B6B80;
+}
+.doc-upload-tips {
+    padding-left: 1.1rem;
+    margin-bottom: 0.75rem;
+    color: #4B4B5C;
+}
+.ocr-doc.is-done .ocr-upload-btn {
+    display: none;
+}
