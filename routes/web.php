@@ -177,6 +177,10 @@ Route::get('semakan/esim/process', 'SemakanController@esim');
 
 Route::get('semakan/cagaran', 'SemakanController@cagaran');
 
+Route::get('semakan/lesen', 'SemakanController@indexLesen');
+Route::post('semakan/lesen', 'SemakanController@lesen')->middleware('throttle:20,1');
+Route::get('semakan/resit/{id}', 'SemakanController@receiptPayment');
+
 Route::group(['middleware' => ['auth', 'verified']], function () {
     Route::group(['middleware' => ['role:admin']], function () {
         Route::prefix('admin')->group(function () {

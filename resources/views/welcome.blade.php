@@ -148,6 +148,28 @@
 <img class="d-none d-md-block" style="height: auto; width: 100%" src="{{ asset('images/v2/header-desktop.png') }}" alt="">
 <div class="container-fluid px-4">
     <br>
+    <div class="card bg-ungu shadow mb-4">
+        <div class="card-header bg-ungu-header">
+            <span class="fw-bold text-white">SEMAKAN LESEN, PERMIT &amp; RESIT</span>
+        </div>
+        <div class="card-body">
+            <p class="mb-3">Semak lesen, permit dan resit anda menggunakan No. Kad Pengenalan pemilik, No. SSM, atau kedua-duanya.</p>
+            <form method="POST" action="{{ url('semakan/lesen') }}" data-loading-text="Sedang menyemak...">
+                @csrf
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-5">
+                        <input type="text" class="form-control form-control-lg" name="ic_no" inputmode="numeric" maxlength="14" placeholder="No. Kad Pengenalan" aria-label="No. Kad Pengenalan" autocomplete="off">
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <input type="text" class="form-control form-control-lg" name="ssm_no" maxlength="40" placeholder="No. SSM" aria-label="No. SSM" autocomplete="off">
+                    </div>
+                    <div class="col-12 col-md-2 d-grid">
+                        <button type="submit" class="btn btn-lg text-white shadow-sm" id="btn-submit" style="background: #9733f2"><i class="fa-solid fa-magnifying-glass text-white me-1"></i> Semak</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
     <h3 class="fw-bold">Pilih Urusan Anda</h3>
     <br>
     <div class="card bg-biru shadow mb-3">
