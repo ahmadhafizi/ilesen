@@ -208,6 +208,10 @@ Route::group(['middleware' => ['auth', 'verified']], function () {
             Route::get('renew', 'AdminController@indexRenew');
             Route::get('renew/list', 'AdminController@listRenew');
             Route::get('renew/data', 'AdminController@getDataRenew');
+
+            Route::get('renew_permit', 'AdminController@indexRenewPermit');
+            Route::get('renew_permit/list', 'AdminController@listRenewPermit');
+            Route::get('renew_permit/data', 'AdminController@getDataRenewPermit');
         });
     });
     Route::group(['middleware' => ['role:officer']], function () {

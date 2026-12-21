@@ -920,11 +920,10 @@ class AdminController extends Controller
 
     public function indexrenew(Request $request)
     {
-        $renew_id_array              = Renew::where('status', 'success')->pluck('id');
-        $data['ttl_renew_success']   = Renew::where('status', 'success')->count();
+        $data['ttl_renew_success']   = Renew::where('status', 'success')->where('model_type', 'application')->count();
         $data['ttl_payment_success'] = Payment::where('status', 1)->where('type', 'pembaharuan lesen perniagaan')->sum('amount');
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        $renews = Renew::where('status', 'success')
+        $renews = Renew::where('status', 'success')->where('model_type', 'application')
             ->whereRaw('created_at >= DATE(NOW()) - INTERVAL 15 DAY')
             ->groupBy(\DB::raw('DAY(created_at)'))->orderBy('created_at')
             ->get(\DB::raw('created_at AS title, count(id) AS total'))
@@ -939,7 +938,7 @@ class AdminController extends Controller
         $data['bc_daily_renew_index'] = implode(',', $bc_daily_renew_index);
         $data['bc_daily_renew_total'] = implode(',', $bc_daily_renew_total);
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        $renews = renew::where('status', 'success')
+        $renews = Renew::where('status', 'success')->where('model_type', 'application')
             ->groupBy(\DB::raw('MONTH(created_at)'))->orderBy('created_at')
             ->get(\DB::raw('created_at AS title, count(id) AS total'))
         ;
@@ -1019,5 +1018,113 @@ class AdminController extends Controller
             })
             ->rawColumns(['detail', 'name', 'status', 'expiration_date'])
             ->toJson();
+    }
+
+    public function indexRenewPermit(Request $request)
+    {
+        $data['permit_types']   = PermitType::where('is_active', 1)->get();
+        $data['permit_type_id'] = $request->permit_type_id;
+        $data['title']          = 'Pembaharuan Permit Penjaja';
+        $data['filter_url']     = url('admin/renew_permit');
+
+        $renew_id_array = $this->renewPermitQuery($request->permit_type_id)->pluck('renews.id');
+
+        $data['ttl_renew_success']   = $renew_id_array->count();
+        $data['ttl_payment_success'] = Payment::where('status', 1)->where('type', 'pembaharuan permit penjaja')->whereIn('model_id', $renew_id_array)->sum('amount');
+
+        $renews   = Renew::whereIn('id', $renew_id_array);
+        $payments = Payment::where('status', 1)->where('type', 'pembaharuan permit penjaja')->whereIn('model_id', $renew_id_array);
+
+        [$data['bc_daily_renew_index'], $data['bc_daily_renew_total']]       = $this->chartSeries((clone $renews)->whereRaw('created_at >= DATE(NOW()) - INTERVAL 15 DAY'), 'DAY', 'd M', 'count(id)');
+        [$data['bc_monthly_renew_index'], $data['bc_monthly_renew_total']]   = $this->chartSeries(clone $renews, 'MONTH', 'F', 'count(id)');
+        [$data['bc_daily_payment_index'], $data['bc_daily_payment_total']]   = $this->chartSeries((clone $payments)->whereRaw('created_at >= DATE(NOW()) - INTERVAL 15 DAY'), 'DAY', 'd M', 'sum(amount)');
+        [$data['bc_monthly_payment_index'], $data['bc_monthly_payment_total']] = $this->chartSeries(clone $payments, 'MONTH', 'F', 'sum(amount)');
+
+        return view('admin.renew.index')->with($data);
+    }
+
+    public function listRenewPermit(Request $request)
+    {
+        $data['permit_types']   = PermitType::where('is_active', 1)->get();
+        $data['permit_type_id'] = $request->permit_type_id;
+        return view('admin.renew_permit.list')->with($data);
+    }
+
+    public function getDataRenewPermit(Request $request)
+    {
+        $data = $this->renewPermitQuery($request->permit_type_id)
+            ->select('renews.*')
+            ->orderBy('renews.created_at', 'desc')
+            ->get();
+
+        $permits      = Permit::whereIn('id', $data->pluck('model_id'))->get()->keyBy('id');
+        $owners       = Hawker::whereIn('permit_id', $data->pluck('model_id'))->where('role', 'owner')->get()->keyBy('permit_id');
+        $permit_types = PermitType::pluck('name', 'id');
+
+        $period = function ($value) {
+            $dates = array_filter(explode(',', (string) $value));
+            return '<span class="text-nowrap">' . implode(' - ', array_map(function ($date) {
+                return date('d-m-Y', strtotime($date));
+            }, $dates)) . '</span>';
+        };
+
+        return DataTables::make($data)
+            ->addIndexColumn()
+            ->addColumn('name', function ($data) use ($permits) {
+                $permit = $permits[$data->model_id] ?? null;
+                if (empty($permit)) {
+                    return '-';
+                }
+                return '<b>' . e(strtoupper($permit->name)) . '</b><br>' . e($permit->ref_no);
+            })
+            ->addColumn('hawker', function ($data) use ($owners) {
+                $hawker = $owners[$data->model_id] ?? null;
+                if (empty($hawker)) {
+                    return '-';
+                }
+                return '<b>' . e(strtoupper($hawker->name)) . '</b><br>' . e($hawker->ic_no);
+            })
+            ->addColumn('permit_type', function ($data) use ($permits, $permit_types) {
+                $permit = $permits[$data->model_id] ?? null;
+                return $permit ? ($permit_types[$permit->permit_type_id] ?? '-') : '-';
+            })
+            ->addColumn('period', function ($data) use ($period) {
+                return $period($data->old_expiration_date) . '<br><i class="fa-solid fa-circle-arrow-down text-success"></i><br>' . $period($data->new_expiration_date);
+            })
+            ->addColumn('date', function ($data) {
+                return date('d-m-Y H:i:s', strtotime($data->created_at));
+            })
+            ->addColumn('detail', function ($data) use ($permits) {
+                $permit = $permits[$data->model_id] ?? null;
+                if (empty($permit)) {
+                    return '';
+                }
+                return '<div class="d-grid gap-2"><a class="btn btn-primary text-white px-3" href="' . url('admin/permit/detail') . '/' . $permit->ref_no . '">Maklumat</a></div>';
+            })
+            ->rawColumns(['name', 'hawker', 'period', 'detail'])
+            ->toJson();
+    }
+
+    private function renewPermitQuery($permit_type_id = null)
+    {
+        $query = Renew::where('renews.status', 'success')->where('renews.model_type', 'permit');
+        if (!empty($permit_type_id)) {
+            $query->join('permits', 'permits.id', '=', 'renews.model_id')
+                ->where('permits.permit_type_id', $permit_type_id);
+        }
+        return $query;
+    }
+
+    private function chartSeries($query, $period, $format, $aggregate)
+    {
+        $rows = $query->groupBy(\DB::raw($period . '(created_at)'))->orderBy('created_at')
+            ->get(\DB::raw('created_at AS title, ' . $aggregate . ' AS total'));
+
+        return [
+            $rows->map(function ($row) use ($format) {
+                return "'" . date($format, strtotime($row->title)) . "'";
+            })->implode(','),
+            $rows->pluck('total')->implode(','),
+        ];
     }
 }

@@ -5,6 +5,21 @@
 
 @section('content')
 <div class="row mb-3">
+    @if(!empty($title))
+    <div class="col-12 col-md-6 mb-3 d-flex align-items-center">
+        <h4 class="mb-0">{{ $title }}</h4>
+    </div>
+    @endif
+    @if(!empty($permit_types))
+    <div class="col-12 col-md-6 {{ empty($title) ? 'offset-md-6' : '' }} mb-3">
+        <select class="form-select w-100" onChange="window.location.href=this.value">
+            <option value="{{ $filter_url }}">Semua Permit</option>
+            @foreach($permit_types as $permit_type)
+            <option value="{{ $filter_url . '?permit_type_id=' . $permit_type->id }}" {{ (!empty($permit_type_id) && $permit_type_id == $permit_type->id) ? 'selected' : '' }}>{{ $permit_type->name }}</option>
+            @endforeach
+        </select>
+    </div>
+    @endif
     <div class="col-12 col-md-6 mb-3">
         <div class="card shadow">
             <div class="card-body text-center mx-2">

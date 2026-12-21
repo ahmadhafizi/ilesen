@@ -58,6 +58,14 @@
                 <span>Permit Penjaja</span>
             </a>
         </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{{ url('admin/renew_permit') }}">
+                <svg class="nav-icon">
+                    <use xlink:href="{{ asset('coreui/vendors/@coreui/icons/svg/free.svg#cil-apple') }}"></use>
+                </svg>
+                <span>Pembaharuan Permit</span>
+            </a>
+        </li>
         <li class="nav-title">Senarai</li>
         <li class="nav-item">
             <a class="nav-link" href="{{ url('admin/application') }}">
@@ -97,6 +105,14 @@
                     <use xlink:href="{{ asset('coreui/vendors/@coreui/icons/svg/free.svg#cil-apple') }}"></use>
                 </svg>
                 <span>Permit Penjaja</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{{ url('admin/renew_permit/list') }}">
+                <svg class="nav-icon">
+                    <use xlink:href="{{ asset('coreui/vendors/@coreui/icons/svg/free.svg#cil-apple') }}"></use>
+                </svg>
+                <span>Pembaharuan Permit</span>
             </a>
         </li>
         @endif
