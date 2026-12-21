@@ -183,7 +183,7 @@ class SemakanController extends Controller
     public function receiptPayment(Request $request, $payment_ref_no)
     {
         $payment = Payment::where('ref_no', $payment_ref_no)->where('status', 1)
-            ->whereIn('type', ['pindaan lesen perniagaan', 'pembaharuan lesen perniagaan', 'pembaharuan permit penjaja'])
+            ->whereIn('type', ['pindaan lesen perniagaan', 'pembaharuan lesen perniagaan', 'lanjut tempoh lesen sementara', 'pembaharuan permit penjaja'])
             ->first();
         if (empty($payment)) {
             abort(404);
@@ -223,7 +223,7 @@ class SemakanController extends Controller
             ->orderBy('created_at')->get()->groupBy('application_id');
         $renews        = Renew::where('model_type', 'application')->whereIn('model_id', $ids)->where('status', 'success')->get();
         $renewPayments = Payment::where('model_type', 'renew')->whereIn('model_id', $renews->pluck('id'))->where('status', 1)
-            ->where('type', 'pembaharuan lesen perniagaan')->orderBy('created_at')->get();
+            ->whereIn('type', ['pembaharuan lesen perniagaan', 'lanjut tempoh lesen sementara'])->orderBy('created_at')->get();
         $renewOwner = $renews->pluck('model_id', 'id');
 
         return $applications->map(function ($application) use ($addresses, $requestors, $activities, $payments, $renewPayments, $renewOwner) {
@@ -234,7 +234,8 @@ class SemakanController extends Controller
             $renewReceipts = $renewPayments->filter(function ($payment) use ($renewOwner, $application) {
                 return ($renewOwner[$payment->model_id] ?? null) == $application->id;
             })->map(function ($payment) {
-                return $this->receiptItem($payment, 'Pembaharuan', url('semakan/resit/' . $payment->ref_no));
+                $label = $payment->type == 'lanjut tempoh lesen sementara' ? 'Lanjut Tempoh' : 'Pembaharuan';
+                return $this->receiptItem($payment, $label, url('semakan/resit/' . $payment->ref_no));
             });
 
             $terminated = $application->status == 'terminated';

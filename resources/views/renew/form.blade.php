@@ -9,12 +9,12 @@
 @section('content')
 <div class="container">
     <br>
-    <form class="row mb-3" action="{{ url('pembaharuan/application/detail/' . $application->ref_no . '/update') }}" method="post">
+    <form class="row mb-3" action="{{ $form_action }}" method="post">
         @csrf
         <div class="col-12 col-md-8 offset-md-2">
             <div class="card mb-3 bg-info text-white">
                 <div class="card-body">
-                    <h3 class="fw-bold text-center">PEMBAHARUAN LESEN PERNIAGAAN</h3>
+                    <h3 class="fw-bold text-center">{{ $title ?? 'PEMBAHARUAN LESEN PERNIAGAAN' }}</h3>
                 </div>
             </div>
         </div>
@@ -103,9 +103,19 @@
                         </tr>
                         @endif
                         @endforeach
+                        @if(!empty($extension))
+                        <tr>
+                            <td class="text-end">Jumlah Aktiviti &amp; Papan Tanda</td>
+                            <td class="text-end">{{ number_format($license_subtotal, 2) }}</td>
+                        </tr>
+                        <tr>
+                            <td class="text-end">Caj Lanjut Tempoh (30%)</td>
+                            <td class="text-end">{{ number_format($extension_amount, 2) }}</td>
+                        </tr>
+                        @endif
                         <tr class="fw-bold" style="font-size: 110%">
                             <td class="text-end">JUMLAH</td>
-                            <td class="text-end text-success">{{ number_format($application->total_price - $processing_charge, 2) }}</td>
+                            <td class="text-end text-success">{{ number_format($amount, 2) }}</td>
                         </tr>
                     </table>
                 </div>
@@ -211,7 +221,8 @@
                     <div class="mb-3 row align-items-center">
                         @php
                             $expiration_date = date('d-m-Y', strtotime($application->expiration_date));
-                            if ($application->license_name === 'LESEN PERNIAGAAN') {
+                            if (!empty($new_expiration_date)) {
+                            } elseif ($application->license_name === 'LESEN PERNIAGAAN') {
                                 $new_expiration_date = date(
                                     'd-m-Y',
                                     strtotime('last day of December next year', strtotime($application->expiration_date))
@@ -232,7 +243,7 @@
                             <strong>→</strong>
                         </div>
                         <div class="col-sm-5 text-center">
-                            <strong>Lesen Diperbaharui Sehingga:</strong>
+                            <strong>{{ !empty($extension) ? 'Tempoh Dilanjutkan Sehingga:' : 'Lesen Diperbaharui Sehingga:' }}</strong>
                             <br>
                             {{ $new_expiration_date }}
                         </div>
@@ -243,7 +254,7 @@
         <div class="col-12 col-md-8 offset-md-2">
             <div class="d-grid gap-2">
                 <button class="btn btn-primary btn-lg text-white fw-bold" type="submit">
-                    BUAT PEMBAYARAN <span class="badge bg-success">RM {{ number_format($application->total_price - $processing_charge, 2) }}</span>
+                    BUAT PEMBAYARAN <span class="badge bg-success">RM {{ number_format($amount, 2) }}</span>
                 </button>
             </div>
         </div>

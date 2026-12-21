@@ -16,7 +16,7 @@
             <div class="card mb-3">
                 <div class="card-header bg-primary"></div>
                 <div class="card-body">
-                    <h1 class="fw-bold text-center">PEMBAHARUAN LESEN PERNIAGAAN</h1>
+                    <h1 class="fw-bold text-center">{{ $title ?? 'PEMBAHARUAN LESEN PERNIAGAAN' }}</h1>
                 </div>
             </div>
         </div>
@@ -63,7 +63,7 @@
             pageLength: 20,
             dom: 'Ptip',
             ajax: {
-                url: '{{ url("/pembaharuan/list/data") }}',
+                url: '{{ $data_url ?? url("/pembaharuan/list/data") }}',
                 data: function (data) {
                     data.ssm = $('#input-ssm').val();
                 },

@@ -21,6 +21,13 @@ use Twilio\Rest\Client as Twilio;
 
 class RenewController extends Controller
 {
+    public const TEMPORARY_LICENSE      = 'LESEN PERNIAGAAN SEMENTARA';
+    public const EXTENSION_TYPE         = 'lanjut tempoh';
+    public const EXTENSION_PAYMENT_TYPE = 'lanjut tempoh lesen sementara';
+    public const EXTENSION_RATE         = 0.3;
+    public const EXTENSION_MONTHS       = 6;
+    public const EXTENSION_OPENS_DAYS   = 60;
+
     public function index(Request $request)
     {
         $data = [];
@@ -29,29 +36,7 @@ class RenewController extends Controller
 
     public function getData(Request $request)
     {
-        $data = Application::whereIn('status', ['Success', 'migrated'])->where('file_no', 'not like', '%ktk%')
-        // ->whereYear('expiration_date', now()->year)
-            ->orderBy('generated_at', 'desc');
-
-        if (!empty($request->ssm)) {
-            $search = trim($request->ssm);
-            $data   = $data->where(function ($q) use ($search) {
-                $q->where('ssm_no', $search)
-                    ->orWhereRaw("SUBSTRING_INDEX(ssm_no, ' ', 1) = ?", [$search])
-                    ->orWhereRaw("
-                        TRIM(
-                            BOTH ')' FROM
-                            SUBSTRING_INDEX(
-                                SUBSTRING_INDEX(ssm_no, '(', -1),
-                                ')',
-                                1
-                            )
-                        ) = ?
-                ", [$search]);
-            });
-        } else {
-            $data = $data->where('ssm_no', 'A1234567890');
-        }
+        $data = $this->searchApplications($request->ssm)->orderBy('generated_at', 'desc');
         $data = $data->get();
         return DataTables::make($data)
             ->addIndexColumn()
@@ -86,6 +71,9 @@ class RenewController extends Controller
                 }
             })
             ->addColumn('detail', function ($data) {
+                if ($this->isTemporary($data)) {
+                    return $this->extensionButton($data);
+                }
                 if (date('Y', strtotime($data->expiration_date)) == date('Y')) {
                     return '<div class="d-grid gap-2"><a class="btn btn-success text-white btn-sm" href="' . url('pembaharuan/application/detail') . '/' . $data->ref_no . '/edit' . '">Buat Pembaharuan</a></div>';
                 } else {
@@ -98,81 +86,16 @@ class RenewController extends Controller
 
     public function edit(Request $request, $ref_no)
     {
-        $data        = [];
         $application = Application::where('ref_no', $ref_no)->first();
         if (empty($application)) {
             abort(404);
         }
-        $representative = Representative::where('application_id', $application->id)->first();
-        if (!empty($representative)) {
-            $data['representative'] = $representative;
+        if ($this->isTemporary($application)) {
+            return redirect(url('lanjut-tempoh/application/detail/' . $application->ref_no . '/edit'));
         }
-        $requestor = Requestor::where('application_id', $application->id)->first();
-        if (!empty($requestor)) {
-            $data['requestor'] = $requestor;
-        }
-        $business_address = Address::where('application_id', $application->id)->where('type', 'business')->first();
-        if (!empty($business_address)) {
-            $data['business_address'] = $business_address;
-        }
-        $mail_address = Address::where('application_id', $application->id)->where('type', 'mail')->first();
-        if (!empty($mail_address)) {
-            $data['mail_address'] = $mail_address;
-        }
-        $licenses_info_array   = [];
-        $i                     = 1;
-        $application_licenses1 = ApplicationLicense::where('application_id', $application->id)->get();
-        foreach ($application_licenses1 as $application_license) {
-            $license     = License::find($application_license->license_id);
-            $description = '';
-            $description .= $license->activity_desc;
-            if (!empty($license->activity)) {
-                $description .= ' (' . $license->activity . ')';
-            }
-            if (!empty($license->size)) {
-                $description .= ' (' . $license->size . ')';
-            }
-            $licenses_info_array[$i]['code']   = $license->activity_code;
-            $licenses_info_array[$i]['desc']   = $description;
-            $licenses_info_array[$i]['amount'] = $license->amount;
-            $i++;
-        }
-        $store_signs1 = StoreSign::where('application_id', $application->id)->get();
-        foreach ($store_signs1 as $store_sign) {
-            $description1 = '';
-            $description1 .= 'IKLAN PAPAN TANDA ' . $store_sign->size . ' M2';
-            if ($store_sign->double_side) {
-                $description1 .= ' DUA MUKA';
-            }
-            if (!empty($store_sign->description)) {
-                $description1 .= ' (' . $store_sign->description . ')';
-            }
-            $licenses_info_array[$i]['code']   = '27-002-01';
-            $licenses_info_array[$i]['desc']   = $description1;
-            $licenses_info_array[$i]['amount'] = $store_sign->price;
-            $i++;
-        }
-        if ($business_address->location == 'KOMERSIAL') {
-            // $licenses_info_array[$i]['code']   = '';
-            // $licenses_info_array[$i]['desc']   = 'FI PEMPROSESAN';
-            // $licenses_info_array[$i]['amount'] = '50.00';
-            $data['processing_charge'] = '50.00';
-        } elseif ($business_address->location == 'INDUSTRI') {
-            // $licenses_info_array[$i]['code']   = '';
-            // $licenses_info_array[$i]['desc']   = 'FI PEMPROSESAN';
-            // $licenses_info_array[$i]['amount'] = '100.00';
-            $data['processing_charge'] = '100.00';
-        } else {
-            // for the one migrated from mps system
-            $data['processing_charge'] = '0.00';
-        }
-        $licenses_info_array = collect($licenses_info_array);
-        $activity_descs      = License::groupBy('activity_desc')->where('is_active', 1)->get();
-
-        $data['application']         = $application;
-        $data['licenses_info_array'] = $licenses_info_array;
-        $data['activity_descs']      = $activity_descs;
-
+        $data                = $this->formData($application);
+        $data['form_action'] = url('pembaharuan/application/detail/' . $application->ref_no . '/update');
+        $data['amount']      = $application->total_price - $data['processing_charge'];
         return view('renew.form')->with($data);
     }
 
@@ -182,21 +105,10 @@ class RenewController extends Controller
         if (empty($application)) {
             abort(404);
         }
-        $application->company_size           = $request->company_size;
-        $application->total_employees        = $request->total_employees;
-        $application->foreign_employees      = $request->foreign_employees;
-        $application->expected_new_employees = $request->expected_new_employees;
-        $application->save();
-
-        if (substr($request->requestor_phone, 0, 1) === '0') {
-            $requestor_phone = '+6' . $request->requestor_phone;
-        } else {
-            $requestor_phone = '+60' . $request->requestor_phone;
+        if ($this->isTemporary($application)) {
+            return redirect(url('lanjut-tempoh/application/detail/' . $application->ref_no . '/edit'));
         }
-        $requestor        = Requestor::where('application_id', $application->id)->first();
-        $requestor->phone = $requestor_phone;
-        $requestor->email = strtolower($request->requestor_email);
-        $requestor->save();
+        $this->saveApplicantDetails($request, $application);
 
         $expiration_date = date('d-m-Y', strtotime($application->expiration_date));
         if ($application->license_name === 'LESEN PERNIAGAAN') {
@@ -241,60 +153,19 @@ class RenewController extends Controller
             if (empty($application)) {
                 abort(404);
             }
-            $business_address = Address::where('application_id', $application->id)->where('type', 'business')->first();
-            if (!empty($business_address)) {
-                $data['business_address'] = $business_address;
+            if ($renew->type != self::EXTENSION_TYPE && $this->isTemporary($application)) {
+                Session::flash('icon', 'error');
+                Session::flash('message', 'Lesen Perniagaan Sementara tidak boleh diperbaharui. Sila gunakan Lanjut Tempoh Lesen Sementara.');
+                return redirect(url('lanjut-tempoh'));
             }
-            $licenses_info_array   = [];
-            $i                     = 1;
-            $application_licenses1 = ApplicationLicense::where('application_id', $application->id)->get();
-            foreach ($application_licenses1 as $application_license) {
-                $license     = License::find($application_license->license_id);
-                $description = '';
-                $description .= $license->activity_desc;
-                if (!empty($license->activity)) {
-                    $description .= ' (' . $license->activity . ')';
-                }
-                if (!empty($license->size)) {
-                    $description .= ' (' . $license->size . ')';
-                }
-                $licenses_info_array[$i]['code']   = $license->activity_code;
-                $licenses_info_array[$i]['desc']   = $description;
-                $licenses_info_array[$i]['amount'] = $license->amount;
-                $i++;
-            }
-            $store_signs1 = StoreSign::where('application_id', $application->id)->get();
-            foreach ($store_signs1 as $store_sign) {
-                $description1 = '';
-                $description1 .= 'IKLAN PAPAN TANDA ' . $store_sign->size . ' M2';
-                if ($store_sign->double_side) {
-                    $description1 .= ' DUA MUKA';
-                }
-                if (!empty($store_sign->description)) {
-                    $description1 .= ' (' . $store_sign->description . ')';
-                }
-                $licenses_info_array[$i]['code']   = '27-002-01';
-                $licenses_info_array[$i]['desc']   = $description1;
-                $licenses_info_array[$i]['amount'] = $store_sign->price;
-                $i++;
-            }
-            if ($business_address->location == 'KOMERSIAL') {
-                // $licenses_info_array[$i]['code']   = '';
-                // $licenses_info_array[$i]['desc']   = 'FI PEMPROSESAN';
-                // $licenses_info_array[$i]['amount'] = '50.00';
-                $data['processing_charge'] = '50.00';
-            } elseif ($business_address->location == 'INDUSTRI') {
-                // $licenses_info_array[$i]['code']   = '';
-                // $licenses_info_array[$i]['desc']   = 'FI PEMPROSESAN';
-                // $licenses_info_array[$i]['amount'] = '100.00';
-                $data['processing_charge'] = '100.00';
+            $data = array_merge($data ?? [], $this->licenseItems($application));
+            $data['application'] = $application;
+            if ($renew->type == self::EXTENSION_TYPE) {
+                $data['extension'] = true;
+                $data['amount']    = $renew->total_price;
             } else {
-                // for the one migrated from mps system
-                $data['processing_charge'] = '0.00';
+                $data['amount'] = $application->total_price - $data['processing_charge'];
             }
-            $licenses_info_array         = collect($licenses_info_array);
-            $data['licenses_info_array'] = $licenses_info_array;
-            $data['application']         = $application;
         }
 
         $data['banks']  = $obj;
@@ -314,15 +185,19 @@ class RenewController extends Controller
         if (empty($application)) {
             abort(404);
         }
-        $business_address = Address::where('application_id', $application->id)->where('type', 'business')->first();
-        if ($business_address->location == 'KOMERSIAL') {
-            $processing_charge = 50;
-        } elseif ($business_address->location == 'INDUSTRI') {
-            $processing_charge = 100;
+        if ($renew->type == self::EXTENSION_TYPE) {
+            if (!$this->isTemporary($application)) {
+                abort(404);
+            }
+            $amount = $renew->total_price;
         } else {
-            $processing_charge = 0;
+            if ($this->isTemporary($application)) {
+                Session::flash('icon', 'error');
+                Session::flash('message', 'Lesen Perniagaan Sementara tidak boleh diperbaharui. Sila gunakan Lanjut Tempoh Lesen Sementara.');
+                return redirect(url('lanjut-tempoh'));
+            }
+            $amount = $application->total_price - $this->processingCharge($application);
         }
-        $amount       = $application->total_price - $processing_charge;
         $randStr      = '60' . date('y') . strtotime('now') . rand(10, 99);
         $refNo        = 'LO' . $randStr;
         $vkey         = config('app.mpspay_vkey');
@@ -378,7 +253,7 @@ class RenewController extends Controller
         }
 
         $payment             = new Payment;
-        $payment->type       = 'pembaharuan lesen perniagaan';
+        $payment->type       = $renew->type == self::EXTENSION_TYPE ? self::EXTENSION_PAYMENT_TYPE : 'pembaharuan lesen perniagaan';
         $payment->ref_no     = $refNo;
         $payment->model_type = 'renew';
         $payment->model_id   = $renew->id;
@@ -597,5 +472,162 @@ class RenewController extends Controller
         }
         $data['payment'] = $payment;
         return view('renew.payment.receipt')->with($data);
+    }
+
+    protected function searchApplications($ssm)
+    {
+        $data = Application::whereIn('status', ['Success', 'migrated'])->where('file_no', 'not like', '%ktk%');
+
+        if (!empty($ssm)) {
+            $search = trim($ssm);
+            $data   = $data->where(function ($q) use ($search) {
+                $q->where('ssm_no', $search)
+                    ->orWhereRaw("SUBSTRING_INDEX(ssm_no, ' ', 1) = ?", [$search])
+                    ->orWhereRaw("
+                        TRIM(
+                            BOTH ')' FROM
+                            SUBSTRING_INDEX(
+                                SUBSTRING_INDEX(ssm_no, '(', -1),
+                                ')',
+                                1
+                            )
+                        ) = ?
+                ", [$search]);
+            });
+        } else {
+            $data = $data->where('ssm_no', 'A1234567890');
+        }
+        return $data;
+    }
+
+    protected function isTemporary($application)
+    {
+        return $application->license_name === self::TEMPORARY_LICENSE;
+    }
+
+    protected function extensionOpensAt($application)
+    {
+        return strtotime('-' . self::EXTENSION_OPENS_DAYS . ' days', strtotime($application->expiration_date));
+    }
+
+    protected function canExtend($application)
+    {
+        return $this->isTemporary($application)
+            && $application->status == 'Success'
+            && !empty($application->expiration_date)
+            && strtotime($application->expiration_date)
+            && strtotime('today') >= $this->extensionOpensAt($application);
+    }
+
+    protected function extendedExpirationDate($application)
+    {
+        return date('Y-m-d', strtotime('+' . self::EXTENSION_MONTHS . ' months', strtotime($application->expiration_date)));
+    }
+
+    protected function extensionButton($application)
+    {
+        if ($this->canExtend($application)) {
+            return '<div class="d-grid gap-2"><a class="btn btn-success text-white btn-sm" href="' . url('lanjut-tempoh/application/detail/' . $application->ref_no . '/edit') . '">Lanjut Tempoh</a></div>';
+        }
+        return '<span class="badge bg-secondary text-white text-wrap">Lanjut tempoh dibuka pada ' . date('d-m-Y', $this->extensionOpensAt($application)) . '</span>';
+    }
+
+    protected function processingCharge($application)
+    {
+        $business_address = Address::where('application_id', $application->id)->where('type', 'business')->first();
+        $location         = optional($business_address)->location;
+        if ($location == 'KOMERSIAL') {
+            return 50;
+        }
+        if ($location == 'INDUSTRI') {
+            return 100;
+        }
+        return 0;
+    }
+
+    protected function licenseItems($application)
+    {
+        $licenses_info_array = [];
+        $subtotal            = 0;
+        $i                   = 1;
+        foreach (ApplicationLicense::where('application_id', $application->id)->get() as $application_license) {
+            $license = License::find($application_license->license_id);
+            if (empty($license)) {
+                continue;
+            }
+            $description = $license->activity_desc;
+            if (!empty($license->activity)) {
+                $description .= ' (' . $license->activity . ')';
+            }
+            if (!empty($license->size)) {
+                $description .= ' (' . $license->size . ')';
+            }
+            $licenses_info_array[$i] = ['code' => $license->activity_code, 'desc' => $description, 'amount' => $license->amount];
+            $subtotal += $license->amount;
+            $i++;
+        }
+        foreach (StoreSign::where('application_id', $application->id)->get() as $store_sign) {
+            $description = 'IKLAN PAPAN TANDA ' . $store_sign->size . ' M2';
+            if ($store_sign->double_side) {
+                $description .= ' DUA MUKA';
+            }
+            if (!empty($store_sign->description)) {
+                $description .= ' (' . $store_sign->description . ')';
+            }
+            $licenses_info_array[$i] = ['code' => '27-002-01', 'desc' => $description, 'amount' => $store_sign->price];
+            $subtotal += $store_sign->price;
+            $i++;
+        }
+
+        return [
+            'licenses_info_array' => collect($licenses_info_array),
+            'processing_charge'   => number_format($this->processingCharge($application), 2, '.', ''),
+            'license_subtotal'    => round($subtotal, 2),
+            'extension_amount'    => round($subtotal * self::EXTENSION_RATE, 2),
+        ];
+    }
+
+    protected function formData($application)
+    {
+        $data = $this->licenseItems($application);
+
+        $representative = Representative::where('application_id', $application->id)->first();
+        if (!empty($representative)) {
+            $data['representative'] = $representative;
+        }
+        $requestor = Requestor::where('application_id', $application->id)->first();
+        if (!empty($requestor)) {
+            $data['requestor'] = $requestor;
+        }
+        $business_address = Address::where('application_id', $application->id)->where('type', 'business')->first();
+        if (!empty($business_address)) {
+            $data['business_address'] = $business_address;
+        }
+        $mail_address = Address::where('application_id', $application->id)->where('type', 'mail')->first();
+        if (!empty($mail_address)) {
+            $data['mail_address'] = $mail_address;
+        }
+        $data['application']    = $application;
+        $data['activity_descs'] = License::groupBy('activity_desc')->where('is_active', 1)->get();
+        return $data;
+    }
+
+    protected function saveApplicantDetails(Request $request, $application)
+    {
+        $application->company_size           = $request->company_size;
+        $application->total_employees        = $request->total_employees;
+        $application->foreign_employees      = $request->foreign_employees;
+        $application->expected_new_employees = $request->expected_new_employees;
+        $application->save();
+
+        if (substr($request->requestor_phone, 0, 1) === '0') {
+            $requestor_phone = '+6' . $request->requestor_phone;
+        } else {
+            $requestor_phone = '+60' . $request->requestor_phone;
+        }
+        $requestor        = Requestor::where('application_id', $application->id)->first();
+        $requestor->phone = $requestor_phone;
+        $requestor->email = strtolower($request->requestor_email);
+        $requestor->save();
     }
 }

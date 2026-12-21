@@ -221,6 +221,20 @@
                         </div>
                     </div>
                 </a>
+                <a class="text-decoration-none col-12 col-md-3 mb-3" href="{{ url('lanjut-tempoh') }}">
+                    <div class="card card-effect shadow">
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-12 col-md-4 d-flex align-items-center justify-content-center">
+                                    <img class="img-icon" src="{{ asset('images/v2/icon-1-6.png') }}" alt="">
+                                </div>
+                                <div class="col-12 col-md-8 d-flex align-items-center justify-content-center justify-content-md-start">
+                                    <h6 class="fw-bold text-center text-md-start">Lanjut Tempoh Lesen Sementara</h6>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
                 <a class="text-decoration-none col-12 col-md-3 mb-3" href="{{ url('pindaan') }}">
                     <div class="card card-effect shadow">
                         <div class="card-body">

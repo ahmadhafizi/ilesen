@@ -26,12 +26,25 @@
                             </tr>
                             @endif
                             @endforeach
+                            @if(!empty($extension))
+                            <tr>
+                                <td colspan=2><hr></td>
+                            </tr>
+                            <tr>
+                                <td>Jumlah Aktiviti &amp; Papan Tanda</td>
+                                <td class="text-end">{{ number_format($license_subtotal, 2) }}</td>
+                            </tr>
+                            <tr>
+                                <td>Caj Lanjut Tempoh (30%)</td>
+                                <td class="text-end">{{ number_format($extension_amount, 2) }}</td>
+                            </tr>
+                            @endif
                             <tr>
                                 <td colspan=2><hr></td>
                             </tr>
                             <tr>
                                 <td>Total</td>
-                                <td class="text-end fw-bold"><h2>RM{{ number_format(($application->total_price - $processing_charge), 2) }}</h2></td>
+                                <td class="text-end fw-bold"><h2>RM{{ number_format($amount, 2) }}</h2></td>
                             </tr>
                         </table>
                         <hr>

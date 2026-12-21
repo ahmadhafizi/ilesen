@@ -118,6 +118,13 @@ Route::prefix('pembaharuan')->group(function () {
     Route::post('/payment/proceed/{id}', 'RenewController@proceed');
 });
 
+Route::prefix('lanjut-tempoh')->group(function () {
+    Route::get('/', 'LanjutTempohController@index');
+    Route::get('/list/data', 'LanjutTempohController@getData');
+    Route::get('/application/detail/{id}/edit', 'LanjutTempohController@edit');
+    Route::post('/application/detail/{id}/update', 'LanjutTempohController@update');
+});
+
 Route::prefix('permit/pembaharuan/')->group(function () {
     Route::get('/', 'RenewPermitController@index');
     Route::get('/list', 'RenewPermitController@list');

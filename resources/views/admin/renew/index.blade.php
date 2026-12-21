@@ -10,12 +10,12 @@
         <h4 class="mb-0">{{ $title }}</h4>
     </div>
     @endif
-    @if(!empty($permit_types))
+    @if(!empty($filters))
     <div class="col-12 col-md-6 {{ empty($title) ? 'offset-md-6' : '' }} mb-3">
         <select class="form-select w-100" onChange="window.location.href=this.value">
-            <option value="{{ $filter_url }}">Semua Permit</option>
-            @foreach($permit_types as $permit_type)
-            <option value="{{ $filter_url . '?permit_type_id=' . $permit_type->id }}" {{ (!empty($permit_type_id) && $permit_type_id == $permit_type->id) ? 'selected' : '' }}>{{ $permit_type->name }}</option>
+            <option value="{{ $filter_url }}">{{ $filter_label }}</option>
+            @foreach($filters as $value => $label)
+            <option value="{{ $filter_url . '?' . $filter_param . '=' . $value }}" {{ (string) $filter_value === (string) $value ? 'selected' : '' }}>{{ $label }}</option>
             @endforeach
         </select>
     </div>
@@ -25,6 +25,13 @@
             <div class="card-body text-center mx-2">
                 <h5>Jumlah Pembaharuan Dilakukan</h5>
                 <h3>{{ $ttl_renew_success }}</h3>
+                @if(!empty($breakdown))
+                <div class="d-flex justify-content-center gap-3">
+                    @foreach($breakdown as $label => $count)
+                    <span>{{ $label }}: <b>{{ $count }}</b></span>
+                    @endforeach
+                </div>
+                @endif
             </div>
         </div>
     </div>

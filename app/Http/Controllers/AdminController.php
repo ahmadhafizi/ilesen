@@ -920,112 +920,118 @@ class AdminController extends Controller
 
     public function indexrenew(Request $request)
     {
-        $data['ttl_renew_success']   = Renew::where('status', 'success')->where('model_type', 'application')->count();
-        $data['ttl_payment_success'] = Payment::where('status', 1)->where('type', 'pembaharuan lesen perniagaan')->sum('amount');
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        $renews = Renew::where('status', 'success')->where('model_type', 'application')
-            ->whereRaw('created_at >= DATE(NOW()) - INTERVAL 15 DAY')
-            ->groupBy(\DB::raw('DAY(created_at)'))->orderBy('created_at')
-            ->get(\DB::raw('created_at AS title, count(id) AS total'))
-        ;
+        $types = $this->renewLicenseTypes($request->jenis);
 
-        $bc_daily_renew_index = [];
-        $bc_daily_renew_total = [];
-        foreach ($renews as $renew) {
-            array_push($bc_daily_renew_index, "'" . date('d M', strtotime($renew->title)) . "'");
-            array_push($bc_daily_renew_total, $renew->total);
-        }
-        $data['bc_daily_renew_index'] = implode(',', $bc_daily_renew_index);
-        $data['bc_daily_renew_total'] = implode(',', $bc_daily_renew_total);
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        $renews = Renew::where('status', 'success')->where('model_type', 'application')
-            ->groupBy(\DB::raw('MONTH(created_at)'))->orderBy('created_at')
-            ->get(\DB::raw('created_at AS title, count(id) AS total'))
-        ;
+        $data['filters']      = $this->renewLicenseFilters();
+        $data['filter_param'] = 'jenis';
+        $data['filter_value'] = $request->jenis;
+        $data['filter_label'] = 'Semua Pembaharuan & Lanjut Tempoh';
+        $data['filter_url']   = url('admin/renew');
 
-        $bc_monthly_renew_index = [];
-        $bc_monthly_renew_total = [];
-        foreach ($renews as $renew) {
-            array_push($bc_monthly_renew_index, "'" . date('F', strtotime($renew->title)) . "'");
-            array_push($bc_monthly_renew_total, $renew->total);
-        }
-        $data['bc_monthly_renew_index'] = implode(',', $bc_monthly_renew_index);
-        $data['bc_monthly_renew_total'] = implode(',', $bc_monthly_renew_total);
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        $payments = Payment::where('status', 1)->where('type', 'pembaharuan lesen perniagaan')
-            ->whereRaw('created_at >= DATE(NOW()) - INTERVAL 15 DAY')
-            ->groupBy(\DB::raw('DAY(created_at)'))->orderBy('created_at')
-            ->get(\DB::raw('created_at AS title, sum(amount) AS total'))
-        ;
+        $renews   = Renew::where('status', 'success')->where('model_type', 'application')->whereIn('type', array_keys($types));
+        $payments = Payment::where('status', 1)->whereIn('type', array_values($types));
 
-        $bc_daily_payment_index = [];
-        $bc_daily_payment_total = [];
-        foreach ($payments as $payment) {
-            array_push($bc_daily_payment_index, "'" . date('d M', strtotime($payment->title)) . "'");
-            array_push($bc_daily_payment_total, $payment->total);
+        $data['ttl_renew_success']   = (clone $renews)->count();
+        $data['ttl_payment_success'] = (clone $payments)->sum('amount');
+        if (count($types) > 1) {
+            $counts            = (clone $renews)->groupBy('type')->selectRaw('type, count(*) AS total')->pluck('total', 'type');
+            $data['breakdown'] = [
+                'Pembaharuan'   => $counts['lesen perniagaan'] ?? 0,
+                'Lanjut Tempoh' => $counts[\App\Http\Controllers\RenewController::EXTENSION_TYPE] ?? 0,
+            ];
         }
-        $data['bc_daily_payment_index'] = implode(',', $bc_daily_payment_index);
-        $data['bc_daily_payment_total'] = implode(',', $bc_daily_payment_total);
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        $payments = Payment::where('status', 1)->where('type', 'pembaharuan lesen perniagaan')
-            ->groupBy(\DB::raw('MONTH(created_at)'))->orderBy('created_at')
-            ->get(\DB::raw('created_at AS title, sum(amount) AS total'))
-        ;
 
-        $bc_monthly_payment_index = [];
-        $bc_monthly_payment_total = [];
-        foreach ($payments as $payment) {
-            array_push($bc_monthly_payment_index, "'" . date('F', strtotime($payment->title)) . "'");
-            array_push($bc_monthly_payment_total, $payment->total);
-        }
-        $data['bc_monthly_payment_index'] = implode(',', $bc_monthly_payment_index);
-        $data['bc_monthly_payment_total'] = implode(',', $bc_monthly_payment_total);
+        [$data['bc_daily_renew_index'], $data['bc_daily_renew_total']]         = $this->chartSeries((clone $renews)->whereRaw('created_at >= DATE(NOW()) - INTERVAL 15 DAY'), 'DAY', 'd M', 'count(id)');
+        [$data['bc_monthly_renew_index'], $data['bc_monthly_renew_total']]     = $this->chartSeries(clone $renews, 'MONTH', 'F', 'count(id)');
+        [$data['bc_daily_payment_index'], $data['bc_daily_payment_total']]     = $this->chartSeries((clone $payments)->whereRaw('created_at >= DATE(NOW()) - INTERVAL 15 DAY'), 'DAY', 'd M', 'sum(amount)');
+        [$data['bc_monthly_payment_index'], $data['bc_monthly_payment_total']] = $this->chartSeries(clone $payments, 'MONTH', 'F', 'sum(amount)');
 
         return view('admin.renew.index')->with($data);
     }
 
     public function listRenew(Request $request)
     {
-        return view('admin.renew.list');
+        return view('admin.renew.list')->with([
+            'filters' => $this->renewLicenseFilters(),
+            'jenis'   => $request->jenis,
+        ]);
     }
 
     public function getDataRenew(Request $request)
     {
-        $data = Renew::where('status', 'success')->where('model_type', 'application')->orderBy('created_at', 'desc')->get();
+        $types = $this->renewLicenseTypes($request->jenis);
+        $data  = Renew::where('status', 'success')->where('model_type', 'application')->whereIn('type', array_keys($types))
+            ->orderBy('created_at', 'desc')->get();
+
+        $applications = Application::whereIn('id', $data->pluck('model_id'))->get()->keyBy('id');
+        $requestors   = Requestor::whereIn('application_id', $data->pluck('model_id'))->get()->keyBy('application_id');
+        $paid         = Payment::where('model_type', 'renew')->where('status', 1)->whereIn('model_id', $data->pluck('id'))
+            ->groupBy('model_id')->selectRaw('model_id, sum(amount) AS total')->pluck('total', 'model_id');
 
         return DataTables::make($data)
             ->addIndexColumn()
-            ->addColumn('name', function ($data) {
-                $application = Application::find($data->model_id);
-                $html        = '';
-                $html .= $application->name;
-                $html .= '<br>';
-                $html .= $application->ssm_no;
-                return $html;
-            })
-            ->addColumn('status', function ($data) {
-                if ($data->status == 'success') {
-                    return '<span class="badge bg-success">Success</span>';
-                } else {
-                    return '<span class="badge bg-warning text-white">' . ucwords($data->status) . '</span>';
+            ->addColumn('jenis', function ($data) {
+                if ($data->type == \App\Http\Controllers\RenewController::EXTENSION_TYPE) {
+                    return '<span class="badge bg-warning text-dark">Lanjut Tempoh</span>';
                 }
+                return '<span class="badge bg-primary text-white">Pembaharuan</span>';
+            })
+            ->addColumn('name', function ($data) use ($applications) {
+                $application = $applications[$data->model_id] ?? null;
+                if (empty($application)) {
+                    return '-';
+                }
+                return '<b>' . e($application->name) . '</b><br>' . e($application->ssm_no);
+            })
+            ->addColumn('requestor', function ($data) use ($requestors) {
+                $requestor = $requestors[$data->model_id] ?? null;
+                if (empty($requestor)) {
+                    return '-';
+                }
+                return '<b>' . e(strtoupper($requestor->name)) . '</b><br>' . e($requestor->ic_no);
+            })
+            ->addColumn('paid', function ($data) use ($paid) {
+                return number_format($paid[$data->id] ?? 0, 2);
             })
             ->addColumn('date', function ($data) {
                 return date('d-m-Y H:i:s', strtotime($data->created_at));
             })
             ->addColumn('expiration_date', function ($data) {
-                return date('d-m-Y', strtotime($data->old_expiration_date)) . ' <i class="fa-solid fa-circle-arrow-right text-success"></i> ' . date('d-m-Y', strtotime($data->new_expiration_date));
+                return '<span class="text-nowrap">' . date('d-m-Y', strtotime($data->old_expiration_date)) . ' <i class="fa-solid fa-circle-arrow-right text-success"></i> ' . date('d-m-Y', strtotime($data->new_expiration_date)) . '</span>';
             })
-            ->rawColumns(['detail', 'name', 'status', 'expiration_date'])
+            ->addColumn('detail', function ($data) use ($applications) {
+                $application = $applications[$data->model_id] ?? null;
+                if (empty($application)) {
+                    return '';
+                }
+                return '<div class="d-grid gap-2"><a class="btn btn-primary text-white px-3" href="' . url('admin/application/detail') . '/' . $application->ref_no . '">Maklumat</a></div>';
+            })
+            ->rawColumns(['jenis', 'name', 'requestor', 'expiration_date', 'detail'])
             ->toJson();
+    }
+
+    private function renewLicenseFilters()
+    {
+        return ['pembaharuan' => 'Pembaharuan', 'lanjut' => 'Lanjut Tempoh'];
+    }
+
+    private function renewLicenseTypes($jenis)
+    {
+        $types = [
+            'pembaharuan' => ['lesen perniagaan' => 'pembaharuan lesen perniagaan'],
+            'lanjut'      => [\App\Http\Controllers\RenewController::EXTENSION_TYPE => \App\Http\Controllers\RenewController::EXTENSION_PAYMENT_TYPE],
+        ];
+        return $types[$jenis] ?? array_merge($types['pembaharuan'], $types['lanjut']);
     }
 
     public function indexRenewPermit(Request $request)
     {
-        $data['permit_types']   = PermitType::where('is_active', 1)->get();
-        $data['permit_type_id'] = $request->permit_type_id;
-        $data['title']          = 'Pembaharuan Permit Penjaja';
-        $data['filter_url']     = url('admin/renew_permit');
+        $data['filters']      = PermitType::where('is_active', 1)->pluck('name', 'id')->all();
+        $data['filter_param'] = 'permit_type_id';
+        $data['filter_value'] = $request->permit_type_id;
+        $data['filter_label'] = 'Semua Permit';
+        $data['title']        = 'Pembaharuan Permit Penjaja';
+        $data['filter_url']   = url('admin/renew_permit');
 
         $renew_id_array = $this->renewPermitQuery($request->permit_type_id)->pluck('renews.id');
 
