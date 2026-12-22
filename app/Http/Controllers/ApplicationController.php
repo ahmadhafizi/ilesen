@@ -407,6 +407,11 @@ class ApplicationController extends Controller
 
         $business_address = Address::where('application_id', $application->id)->where('type', 'business')->first();
         if (empty($business_address)) {
+            if (mb_strlen($request->unit) > 50 || max(mb_strlen($request->street), mb_strlen($request->district), mb_strlen($request->city)) > 80) {
+                Session::flash('icon', 'error');
+                Session::flash('message', 'Alamat terlalu panjang. No Unit maksimum 50 huruf dan nombor. Jalan, Taman/Kampung dan Bandar maksimum 80 huruf dan nombor.');
+                return redirect()->back();
+            }
             $business_address                 = new Address;
             $business_address->application_id = $application->id;
             $business_address->type           = 'business';

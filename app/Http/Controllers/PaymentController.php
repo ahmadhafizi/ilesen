@@ -16,6 +16,7 @@ use App\Notifications\SendCertificate;
 use App\Notifications\SendPaylater;
 use App\Notifications\SendUpdatedCertificate;
 use App\Notifications\SendUpdatedPermit;
+use App\Services\MpsLicense;
 use Illuminate\Http\Request;
 use Session;
 use Twilio\Rest\Client as Twilio;
@@ -341,7 +342,7 @@ class PaymentController extends Controller
 
                     $application->status         = 'Success';
                     $application->payment_status = 'success';
-                    if ($application->id != 3908) {
+                    if ($application->id != 3908 && empty(Application::where('id', $application->id)->value('mps_status'))) {
                         $application->account_no   = 'LO-' . rand(100000, 999999);
                         $application->series_no    = date('Y') . rand(10000000, 99999999);
                         $application->file_no      = 'MPS 2/6-' . rand(100, 999) . ' ' . $fail_no_end;
@@ -349,133 +350,7 @@ class PaymentController extends Controller
                     }
                     $application->save();
 
-                    // if (empty($application->mps_status)) {
-                    //     // START MPS API SAVELESEN //
-                    //     $requestor            = Requestor::where('application_id', $application->id)->first();
-                    //     $address              = Address::where('application_id', $application->id)->where('type', 'business')->first();
-                    //     $full_address         = $address->unit . ' ' . $address->street . ' ' . $address->district . ' ' . $address->city . ' ' . $address->postcode;
-                    //     $dobPart              = substr($requestor->ic_no, 0, 6);
-                    //     $year1                = substr($dobPart, 0, 2);
-                    //     $month1               = substr($dobPart, 2, 2);
-                    //     $day1                 = substr($dobPart, 4, 2);
-                    //     $yearFull1            = ($year1 > date('y')) ? "19$year1" : "20$year1";
-                    //     $date1                = "$yearFull1-$month1-$day1";
-                    //     $birthdate            = date("d-m-Y", strtotime($date1));
-                    //     $application_licenses = ApplicationLicense::where('application_id', $application->id)->get();
-                    //     $i                    = 1;
-                    //     foreach ($application_licenses as $application_license) {
-                    //         $license                             = License::find($application_license->license_id);
-                    //         $activity_array[$i]['kodAktiviti']   = $license->activity_code;
-                    //         $activity_array[$i]['hargaAktiviti'] = $license->amount;
-                    //         $i++;
-                    //     }
-                    //     $activity_array   = array_values($activity_array);
-                    //     $activity_array   = trim(json_encode($activity_array), '[]');
-                    //     $transaction_time = $payment->transaction_time;
-                    //     $year             = substr($transaction_time, 0, 4);
-                    //     $month            = substr($transaction_time, 4, 2);
-                    //     $day              = substr($transaction_time, 6, 2);
-                    //     $hour             = substr($transaction_time, 8, 2);
-                    //     $minute           = substr($transaction_time, 10, 2);
-                    //     $second           = substr($transaction_time, 12, 2);
-                    //     $date             = $year . '-' . $month . '-' . $day;
-                    //     $time             = $hour . ':' . $minute . ':' . $second;
-                    //     $noSSM            = trim(substr($application->ssm_no, strpos($application->ssm_no, '(') + 1, -1));
-                    //     $secret_key       = '46AE8436894C5';
-                    //     $requestor_phone  = substr($requestor->phone, strpos($requestor->phone, '6') + 1);
-                    //     $payload          = $noSSM . $secret_key . $requestor_phone;
-                    //     $token            = hash_hmac('sha256', $payload, $secret_key);
-
-                    //     $somedata = array(
-                    //         'nama'          => $requestor->name,
-                    //         'alamat'        => $full_address,
-                    //         'nokp'          => "" . $requestor->ic_no . "",
-                    //         'notel'         => $requestor->phone,
-                    //         'jantina'       => $requestor->gender,
-                    //         'tkh_lahir'     => $birthdate,
-                    //         'permastautin'  => $application->is_resident,
-                    //         'unit'          => $address->unit,
-                    //         'namaJalan'     => $address->street,
-                    //         'daerah'        => $address->district,
-                    //         'city'          => $address->city,
-                    //         'poskod'        => $address->postcode,
-                    //         'namaSyarikat ' => $application->name,
-                    //         'noSSM '        => $application->ssm_no,
-                    //         'kodjalan '     => $address->zone,
-                    //         'kodZon '       => $address->zone,
-                    //         'emel '         => $requestor->email,
-                    //         'aktiviti'      => $activity_array,
-                    //         'tkhTransaksi'  => $date,
-                    //         'masaTransaksi' => $time,
-                    //         'noRuj'         => $payment->ref_no,
-                    //         'noResit'       => "" . $payment->transaction_id . "",
-                    //         'token'         => $token,
-                    //     );
-
-                    //     $curl = curl_init();
-                    //     curl_setopt($curl, CURLOPT_URL, 'https://apisim.mps.gov.my/api/ilesen/savelesen');
-                    //     curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-                    //     curl_setopt($curl, CURLOPT_ENCODING, '');
-                    //     curl_setopt($curl, CURLOPT_MAXREDIRS, 10);
-                    //     curl_setopt($curl, CURLOPT_TIMEOUT, 0);
-                    //     curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
-                    //     curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
-                    //     curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'POST');
-                    //     curl_setopt($curl, CURLOPT_POSTFIELDS, $somedata);
-
-                    //     $response = curl_exec($curl);
-                    //     $info     = curl_getinfo($curl);
-                    //     $err      = curl_error($curl);
-                    //     curl_close($curl);
-
-                    //     $response = json_decode($response, true);
-                    //     \Log::info($response, $info, $err);
-
-                    //     if ($response['status'] == 'success') {
-                    //         $application->mps_status = $response['status'];
-                    //         $application->account_no = $response['noakaun'];
-                    //         $application->series_no  = $response['nobill'];
-                    //         $application->file_no    = $response['nofail'];
-                    //         if ($application->save()) {
-                    //             // START MPS API SAVERESIT //
-                    //             $receipt_no  = substr($payment->transaction_id, -10);
-                    //             $secret_key1 = 'L3S3NO32O2G_';
-                    //             $payload1    = 'L' . $application->account_no . '#' . $payment->amount . '_L3S3N_' . $receipt_no;
-                    //             $token1      = hash_hmac('sha256', $payload1, $secret_key1);
-
-                    //             $somedata1 = array(
-                    //                 'datePayment'  => $date,
-                    //                 'timePayment ' => $time,
-                    //                 'noakaun'      => $application->account_no,
-                    //                 'amnt'         => $payment->amount,
-                    //                 'rstno'        => $receipt_no,
-                    //                 'refno'        => $payment->ref_no,
-                    //                 'token'        => $token1,
-                    //             );
-
-                    //             $curl = curl_init();
-                    //             curl_setopt($curl, CURLOPT_URL, 'https://apisim.mps.gov.my/api/ilesen/saveresit');
-                    //             curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-                    //             curl_setopt($curl, CURLOPT_ENCODING, '');
-                    //             curl_setopt($curl, CURLOPT_MAXREDIRS, 10);
-                    //             curl_setopt($curl, CURLOPT_TIMEOUT, 0);
-                    //             curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
-                    //             curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
-                    //             curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'POST');
-                    //             curl_setopt($curl, CURLOPT_POSTFIELDS, $somedata1);
-
-                    //             $response = curl_exec($curl);
-                    //             $info     = curl_getinfo($curl);
-                    //             $err      = curl_error($curl);
-                    //             curl_close($curl);
-
-                    //             $response = json_decode($response, true);
-                    //             \Log::info($response, $info, $err);
-                    //             // END MPS API SAVERESIT //
-                    //         }
-                    //     }
-                    //     // END MPS API SAVELESEN //
-                    // }
+                    app(MpsLicense::class)->send($payment);
                 } else {
                     $application                 = Application::find($payment->application_id);
                     $application->payment_status = 'failed';
@@ -491,185 +366,13 @@ class PaymentController extends Controller
 
     public function result1(Request $request, $payment_ref_no)
     {
-        $application = Application::leftJoin('payments', 'payments.application_id', '=', 'applications.id')
-            ->where('applications.status', 'Success')
-            ->where('applications.payment_status', 'success')
-            ->whereNull('applications.mps_status')
-            ->where('payments.type', 'lesen baharu perniagaan')
-            ->where('payments.status', 1)
-            ->select('payments.ref_no as payment_ref_no')
-            ->first();
-        if (empty($application)) {
-            abort(404);
-        }
-
-        $payment = Payment::where('ref_no', $application->payment_ref_no)->first();
+        $payment = Payment::where('ref_no', $payment_ref_no)->where('type', MpsLicense::PAYMENT_TYPE)->where('status', 1)->first();
         if (empty($payment)) {
             abort(404);
         }
 
-        $application = Application::find($payment->application_id);
+        app(MpsLicense::class)->send($payment);
 
-        if (empty($application->mps_status)) {
-            // START MPS API SAVELESEN //
-            $requestor            = Requestor::where('application_id', $application->id)->first();
-            $address              = Address::where('application_id', $application->id)->where('type', 'business')->first();
-            $gender               = ($requestor->gender == 'male') ? 'L' : 'P';
-            $full_address         = $address->unit . ' ' . $address->street;
-            $dobPart              = substr($requestor->ic_no, 0, 6);
-            $year1                = substr($dobPart, 0, 2);
-            $month1               = substr($dobPart, 2, 2);
-            $day1                 = substr($dobPart, 4, 2);
-            $yearFull1            = ($year1 > date('y')) ? "19$year1" : "20$year1";
-            $date1                = "$yearFull1-$month1-$day1";
-            $birthdate            = date("Y-m-d", strtotime($date1));
-            $application_licenses = ApplicationLicense::where('application_id', $application->id)->get();
-            $activity_array       = [];
-            $i                    = 1;
-            foreach ($application_licenses as $application_license) {
-                $license                             = License::find($application_license->license_id);
-                $activity_array[$i]['kodAktiviti']   = $license->activity_code;
-                $activity_array[$i]['hargaAktiviti'] = $license->amount;
-                $i++;
-            }
-            $store_signs = StoreSign::where('application_id', $application->id)->get();
-            if (!empty($store_signs)) {
-                foreach ($store_signs as $store_sign) {
-                    if ($store_sign->price > 0) {
-                        $activity_array[$i]['kodAktiviti']   = '27-002-01';
-                        $activity_array[$i]['hargaAktiviti'] = $store_sign->price;
-                        $activity_array[$i]['saizIklan']     = $store_sign->size;
-                        $i++;
-                    }
-                }
-            }
-            if ($address->location == 'INDUSTRI') {
-                $activity_array[$i]['kodAktiviti']   = '00-000-02';
-                $activity_array[$i]['hargaAktiviti'] = '100.00';
-                $i++;
-            } else {
-                $activity_array[$i]['kodAktiviti']   = '00-000-02';
-                $activity_array[$i]['hargaAktiviti'] = '50.00';
-                $i++;
-            }
-            $activity_array   = array_values($activity_array);
-            $transaction_time = $payment->transaction_time;
-            $year             = substr($transaction_time, 0, 4);
-            $month            = substr($transaction_time, 4, 2);
-            $day              = substr($transaction_time, 6, 2);
-            $hour             = substr($transaction_time, 8, 2);
-            $minute           = substr($transaction_time, 10, 2);
-            $second           = substr($transaction_time, 12, 2);
-            $date             = $year . '-' . $month . '-' . $day;
-            $time             = $hour . ':' . $minute . ':' . $second;
-            preg_match('/\((.*?)\)/', $application->ssm_no, $ssm_bracket);
-            if (!empty($ssm_bracket[1])) {
-                $noSSM = trim($ssm_bracket[1]);
-            } else {
-                $noSSM = trim($application->ssm_no);
-            }
-            $secret_key      = '46AE8436894C5';
-            $requestor_phone = substr($requestor->phone, strpos($requestor->phone, '6') + 1);
-            $receipt_no      = Payment::receiptNo();
-            $payload         = $noSSM . $secret_key . $requestor_phone;
-            $token           = hash_hmac('sha256', $payload, $secret_key);
-
-            $somedata = array(
-                'nama'          => strtoupper($requestor->name),
-                'alamat'        => $full_address,
-                'nokp'          => "" . $requestor->ic_no . "",
-                'notel'         => substr($requestor->phone, 2),
-                'jantina'       => $gender,
-                'tkh_lahir'     => $birthdate,
-                'permastautin'  => $application->is_resident,
-                'unit'          => $address->unit,
-                'namaJalan'     => $address->street,
-                'daerah'        => $address->district,
-                'city'          => $address->city,
-                'poskod'        => $address->postcode,
-                'namaSyarikat'  => $application->name,
-                'noSSM'         => $noSSM,
-                'kodjalan'      => $address->code,
-                'kodZon'        => $address->zone,
-                'emel'          => $requestor->email,
-                'aktiviti'      => $activity_array,
-                'tkhTransaksi'  => $date,
-                'masaTransaksi' => $time,
-                'noRuj'         => $payment->ref_no,
-                'noResit'       => $receipt_no,
-                'token'         => $token,
-            );
-            \Log::info($somedata);
-
-            $curl = curl_init();
-            curl_setopt($curl, CURLOPT_URL, 'https://apisim.mps.gov.my/api/ilesen/savelesen');
-            curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($curl, CURLOPT_ENCODING, '');
-            curl_setopt($curl, CURLOPT_MAXREDIRS, 10);
-            curl_setopt($curl, CURLOPT_TIMEOUT, 0);
-            curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
-            curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'POST');
-            curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($somedata));
-            curl_setopt($curl, CURLOPT_HTTPHEADER, [
-                'Content-Type: application/json',
-                'Accept: application/json',
-            ]);
-
-            $response = curl_exec($curl);
-            $info     = curl_getinfo($curl);
-            $err      = curl_error($curl);
-            curl_close($curl);
-
-            $response = json_decode($response, true);
-            \Log::info($response, $info, $err);
-
-            if ($response['status'] == 'success') {
-                $application->mps_status = $response['status'];
-                $application->account_no = $response['noakaun'];
-                $application->series_no  = $response['nobill'];
-                $application->file_no    = $response['nofail'];
-                $application->mps_status = $response['status'];
-                if ($application->save()) {
-                    // START MPS API SAVERESIT //
-                    $secret_key1 = 'L3S3NO32O2G_';
-                    $payload1    = 'L' . $application->account_no . '#' . $payment->amount . '_L3S3N_' . $receipt_no;
-                    $token1      = hash_hmac('sha256', $payload1, $secret_key1);
-
-                    $somedata1 = array(
-                        'datePayment' => $date,
-                        'timePayment' => $time,
-                        'noakaun'     => '' . $response['noakaun'] . '',
-                        'amnt'        => $payment->amount,
-                        'rstno'       => $receipt_no,
-                        'refno'       => $payment->ref_no,
-                        'token'       => $token1,
-                    );
-
-                    \Log::info($somedata1);
-
-                    $curl1 = curl_init();
-                    curl_setopt($curl1, CURLOPT_URL, 'https://apisim.mps.gov.my/api/ilesen/saveresit');
-                    curl_setopt($curl1, CURLOPT_RETURNTRANSFER, true);
-                    curl_setopt($curl1, CURLOPT_POST, true);
-                    curl_setopt($curl1, CURLOPT_POSTFIELDS, $somedata1);
-
-                    $response1 = curl_exec($curl1);
-                    $info1     = curl_getinfo($curl1);
-                    $err1      = curl_error($curl1);
-                    curl_close($curl1);
-
-                    $response1 = json_decode($response1, true);
-                    \Log::info($response1);
-                    $payment->mps_noresit = $receipt_no;
-                    $payment->mps_status  = $response1['status'];
-                    $payment->mps_message = $response1['message'];
-                    $payment->save();
-                    // END MPS API SAVERESIT //
-                }
-            }
-            // END MPS API SAVELESEN //
-        }
         $data['payment'] = $payment;
         return view('payment.receipt')->with($data);
     }

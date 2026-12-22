@@ -30,25 +30,26 @@
                     <div class="mb-3 row">
                         <label class="col-sm-4 col-form-label">No Unit</label>
                         <div class="col-sm-8">
-                            <input type="text" class="form-control input-s2" id="unit" name="unit" value="{{ @$address->unit }}" required>
+                            <input type="text" class="form-control input-s2" id="unit" name="unit" maxlength="50" value="{{ @$address->unit }}" required>
+                            <small class="text-muted">No unit/lot sahaja, contoh: NO 12-1. Maksimum 50 huruf dan nombor.</small>
                         </div>
                     </div>
                     <div class="mb-3 row">
                         <label class="col-sm-4 col-form-label">Jalan</label>
                         <div class="col-sm-8">
-                            <input type="text" class="form-control input-s2" id="street" name="street" value="{{ @$address->street }}" required>
+                            <input type="text" class="form-control input-s2" id="street" name="street" maxlength="80" value="{{ @$address->street }}" required>
                         </div>
                     </div>
                     <div class="mb-3 row">
                         <label class="col-sm-4 col-form-label">Taman/Kampung</label>
                         <div class="col-sm-8">
-                            <input type="text" class="form-control input-s2" id="district" name="district" value="{{ @$address->district }}" required>
+                            <input type="text" class="form-control input-s2" id="district" name="district" maxlength="80" value="{{ @$address->district }}" required>
                         </div>
                     </div>
                     <div class="mb-3 row">
                         <label class="col-sm-4 col-form-label">Bandar</label>
                         <div class="col-sm-8">
-                            <input type="text" class="form-control input-s2" id="city" name="city" value="{{ @$address->city }}" required>
+                            <input type="text" class="form-control input-s2" id="city" name="city" maxlength="80" value="{{ @$address->city }}" required>
                         </div>
                     </div>
                     <div class="mb-3 row">
