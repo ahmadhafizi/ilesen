@@ -11,7 +11,6 @@ use App\Models\Requestor;
 use App\Models\StoreSign;
 use App\Models\Zone;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 
 class MpsLicense
 {
@@ -195,8 +194,8 @@ class MpsLicense
             'noRuj'         => $payment->ref_no,
             'noResit'       => $payment->mps_noresit,
             'duration'      => 'H',
-            'latitud'       => $address->lat,
-            'longitud'      => $address->lng,
+            'latitud'       => (string) $address->lat,
+            'longitud'      => (string) $address->lng,
             'token'         => hash_hmac('sha256', $ssm_no . self::LICENSE_KEY . $token_phone, self::LICENSE_KEY),
         ];
     }
@@ -227,20 +226,31 @@ class MpsLicense
 
     private function post($endpoint, array $data, $application_ref_no, $multipart = false)
     {
-        $status = null;
-        $body   = null;
-        $error  = null;
-        $result = null;
-
-        try {
-            $request  = Http::timeout(self::TIMEOUT)->acceptJson();
-            $response = $multipart ? $request->asMultipart()->post(self::API_URL . $endpoint, $data) : $request->post(self::API_URL . $endpoint, $data);
-            $status   = $response->status();
-            $body     = $response->body();
-            $result   = $response->json();
-        } catch (\Throwable $ex) {
-            $error = $ex->getMessage();
+        $curl = curl_init();
+        curl_setopt($curl, CURLOPT_URL, self::API_URL . $endpoint);
+        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($curl, CURLOPT_TIMEOUT, self::TIMEOUT);
+        if ($multipart) {
+            curl_setopt($curl, CURLOPT_POST, true);
+            curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
+        } else {
+            curl_setopt($curl, CURLOPT_ENCODING, '');
+            curl_setopt($curl, CURLOPT_MAXREDIRS, 10);
+            curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
+            curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'POST');
+            curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($data, JSON_THROW_ON_ERROR));
+            curl_setopt($curl, CURLOPT_HTTPHEADER, [
+                'Content-Type: application/json',
+                'Accept: application/json',
+            ]);
         }
+
+        $body   = curl_exec($curl);
+        $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $error  = curl_error($curl) ?: null;
+        curl_close($curl);
+        $result = json_decode((string) $body, true);
 
         $success = is_array($result) && ($result['status'] ?? null) == 'success';
         unset($data['token']);
