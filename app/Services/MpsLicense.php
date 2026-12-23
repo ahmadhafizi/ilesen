@@ -284,7 +284,7 @@ class MpsLicense
         usort($parts, function ($a, $b) {
             return mb_strlen($a) <=> mb_strlen($b);
         });
-        return preg_replace('/\s+/', '', $parts[0]);
+        return mb_substr(preg_replace('/\s+/', '', $parts[0]), 0, self::MAX_SSM);
     }
 
     private function limit($value)
