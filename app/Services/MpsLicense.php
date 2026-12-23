@@ -17,6 +17,7 @@ class MpsLicense
     public const PAYMENT_TYPE = 'lesen baharu perniagaan';
     public const UNKNOWN_CODE = '99999';
     public const MAX_LENGTH   = 80;
+    public const MAX_SSM      = 15;
 
     private const API_URL     = 'https://apisim.mps.gov.my/api/ilesen/';
     private const LICENSE_KEY = '46AE8436894C5';
@@ -164,10 +165,7 @@ class MpsLicense
     {
         $requestor = Requestor::where('application_id', $application->id)->firstOrFail();
         $paid_at   = strtotime($payment->transaction_time);
-        $ssm_no    = trim($application->ssm_no);
-        if (preg_match('/\((.*?)\)/', $ssm_no, $bracket) && trim($bracket[1]) !== '') {
-            $ssm_no = trim($bracket[1]);
-        }
+        $ssm_no    = $this->ssmNo($application->ssm_no);
         $token_phone = substr($requestor->phone, strpos($requestor->phone, '6') + 1);
 
         return [
@@ -177,7 +175,7 @@ class MpsLicense
             'notel'         => substr($requestor->phone, 2),
             'jantina'       => ($requestor->gender == 'male') ? 'L' : 'P',
             'tkh_lahir'     => $this->birthdate($requestor->ic_no),
-            'permastautin'  => $application->is_resident,
+            'permastautin'  => $application->is_resident ?: 'yes',
             'unit'          => $this->limit($address->unit),
             'namaJalan'     => $this->limit($address->street),
             'daerah'        => $this->limit($address->district),
@@ -270,6 +268,23 @@ class MpsLicense
         $year = substr($ic_no, 0, 2);
         $year = ($year > date('y')) ? '19' . $year : '20' . $year;
         return date('Y-m-d', strtotime($year . '-' . substr($ic_no, 2, 2) . '-' . substr($ic_no, 4, 2)));
+    }
+
+    private function ssmNo($value)
+    {
+        $ssm_no = trim($value);
+        if (preg_match('/\((.*?)\)/', $ssm_no, $bracket) && trim($bracket[1]) !== '') {
+            $ssm_no = trim($bracket[1]);
+        }
+        if (mb_strlen($ssm_no) <= self::MAX_SSM) {
+            return $ssm_no;
+        }
+
+        $parts = preg_split('/\s+\/\s+/', $ssm_no, -1, PREG_SPLIT_NO_EMPTY);
+        usort($parts, function ($a, $b) {
+            return mb_strlen($a) <=> mb_strlen($b);
+        });
+        return preg_replace('/\s+/', '', $parts[0]);
     }
 
     private function limit($value)
