@@ -513,6 +513,11 @@ class MpsPermit extends MpsService
         return implode(', ', array_filter([$address->street, $address->district, $address->city]));
     }
 
+    protected function limit($value, $length)
+    {
+        return mb_strcut((string) $value, 0, $length, 'UTF-8');
+    }
+
     private function upper($value, $length)
     {
         return $this->limit(mb_strtoupper((string) $value), $length);
