@@ -315,7 +315,7 @@ class MpsPermit extends MpsService
         $amount  = $this->money($this->receiptAmount($permit, $payment));
         $payload = $permit->account_no . $amount . '_P3RM1T_' . $payment->mps_noresit;
 
-        $response = $this->post('permitPL/savebayar', [
+        $response = $this->post('permitlesen/savebayar', [
             'mode'        => 'bayaran',
             'datePayment' => date('d/m/Y', $paid_at),
             'timePayment' => date('H:i:s', $paid_at),
