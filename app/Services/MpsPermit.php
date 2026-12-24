@@ -296,7 +296,7 @@ class MpsPermit extends MpsService
 
     private function sendPermit(Permit $permit)
     {
-        $response = $this->post('permitPL/savebayar', $this->permitData($permit), $permit->ref_no, true);
+        $response = $this->post('permitlesen/savebayar', $this->permitData($permit), $permit->ref_no, true);
         if (($response['status'] ?? null) != 'success') {
             return false;
         }
@@ -356,27 +356,27 @@ class MpsPermit extends MpsService
         $codes   = $this->codes($permit);
         $period  = $this->period($permit);
         $hours   = $this->hours($permit->waktu_operasi);
-        $ssm_no  = $this->ssmNo($permit->ssm_no);
+        $ssm_no  = strtoupper($this->ssmNo($permit->ssm_no));
         $phone   = $this->limit(substr($hawker->phone, 2), 12);
 
         return [
             'mode'               => 'saveinfo',
             'kodPermit'          => $codes[0],
-            'jenisAktiviti'      => $this->limit($permit->activity_type, 80),
+            'jenisAktiviti'      => $this->upper($permit->activity_type, 80),
             'kodTransaksi'       => $codes[1],
-            'nama'               => $this->limit(strtoupper($hawker->name), 80),
+            'nama'               => $this->upper($hawker->name, 80),
             'nokp'               => $this->limit(str_replace('-', '', $hawker->ic_no), 14),
             'kodBangsa'          => '',
             'notel'              => $phone,
             'nohp'               => $phone,
             'emel'               => $this->limit($hawker->email, 50),
-            'alamatJalan'        => $this->limit($address->street, 80),
-            'alamatDaerah'       => $this->limit($address->district, 80),
-            'alamatBandar'       => $this->limit($address->city, 80),
+            'alamatJalan'        => $this->upper($address->street, 80),
+            'alamatDaerah'       => $this->upper($address->district, 80),
+            'alamatBandar'       => $this->upper($address->city, 80),
             'poskod'             => $this->limit($address->postcode, 5),
-            'namaSyarikat'       => $this->limit($permit->name, 80),
+            'namaSyarikat'       => $this->upper($permit->name, 80),
             'noSSM'              => $ssm_no,
-            'lokasi'             => $this->limit($this->fullAddress($address), 80),
+            'lokasi'             => $this->upper($this->fullAddress($address), 80),
             'kodZon'             => self::ZONES[strtoupper(trim($address->unit))] ?? '',
             'tkhMula'            => $period['start']->format('d/m/Y'),
             'tkhTamat'           => $period['end']->format('d/m/Y'),
@@ -413,18 +413,18 @@ class MpsPermit extends MpsService
         return [
             'etiket'     => '',
             'norujfail'  => '',
-            'nama'       => $this->limit(strtoupper($hawker->name), 80),
+            'nama'       => $this->upper($hawker->name, 80),
             'kplama'     => '',
             'kpbaru'     => $this->limit(str_replace('-', '', $hawker->ic_no), 16),
-            'alamat1'    => $this->limit($address->street, 40),
-            'alamat2'    => $this->limit($address->district, 40),
-            'alamat3'    => $this->limit($address->city, 40),
-            'alamat4'    => $this->limit($address->unit, 40),
+            'alamat1'    => $this->upper($address->street, 40),
+            'alamat2'    => $this->upper($address->district, 40),
+            'alamat3'    => $this->upper($address->city, 40),
+            'alamat4'    => $this->upper($address->unit, 40),
             'poskod'     => $this->limit($address->postcode, 5),
             'cagar1'     => 'BAYARAN CAGARAN PERMIT PENJAJA SEMENTARA',
-            'cagar2'     => $this->limit(strtoupper($type->name), 200),
+            'cagar2'     => $this->upper($type->name, 200),
             'cagar3'     => 'TEMPOH: ' . $period['length'] . ($period['unit'] == 'B' ? ' BULAN' : ' HARI'),
-            'cagar4'     => $this->limit($this->fullAddress($address), 200),
+            'cagar4'     => $this->upper($this->fullAddress($address), 200),
             'cagar5'     => 'TARIKH : ' . $start . ' HINGGA ' . $end,
             'cagar6'     => '',
             'kodcagaran' => self::CAGARAN_CODE,
@@ -511,6 +511,11 @@ class MpsPermit extends MpsService
     private function fullAddress(Address $address)
     {
         return implode(', ', array_filter([$address->street, $address->district, $address->city]));
+    }
+
+    private function upper($value, $length)
+    {
+        return $this->limit(mb_strtoupper((string) $value), $length);
     }
 
     private function money($value)
