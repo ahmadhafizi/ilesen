@@ -182,7 +182,7 @@ Route::get('/mpsbot/analytics', 'MPSBotController@analytics')->name('mpsbot.anal
 Route::get('semakan/esim', 'SemakanController@indexEsim');
 Route::get('semakan/esim/process', 'SemakanController@esim');
 
-Route::get('semakan/cagaran', 'SemakanController@cagaran');
+// Route::get('semakan/cagaran', 'SemakanController@cagaran');
 
 Route::get('semakan/lesen', 'SemakanController@indexLesen');
 Route::post('semakan/lesen', 'SemakanController@lesen')->middleware('throttle:20,1');

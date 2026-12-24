@@ -12,17 +12,14 @@ use App\Models\StoreSign;
 use App\Models\Zone;
 use Illuminate\Support\Facades\Cache;
 
-class MpsLicense
+class MpsLicense extends MpsService
 {
     public const PAYMENT_TYPE = 'lesen baharu perniagaan';
     public const UNKNOWN_CODE = '99999';
     public const MAX_LENGTH   = 80;
-    public const MAX_SSM      = 15;
 
-    private const API_URL     = 'https://apisim.mps.gov.my/api/ilesen/';
     private const LICENSE_KEY = '46AE8436894C5';
     private const RECEIPT_KEY = 'L3S3NO32O2G_';
-    private const TIMEOUT     = 30;
 
     private const ABBREVIATIONS = [
         'TMN'    => 'TAMAN',
@@ -40,11 +37,6 @@ class MpsLicense
 
     private $zones;
 
-    public function enabled()
-    {
-        return app()->environment('production');
-    }
-
     public function send(Payment $payment)
     {
         if (!$this->enabled() || $payment->type != self::PAYMENT_TYPE || $payment->status != 1) {
@@ -52,7 +44,7 @@ class MpsLicense
         }
 
         try {
-            return Cache::lock('mps-license', 120)->block(15, function () use ($payment) {
+            return Cache::lock(self::LOCK, self::LOCK_SECONDS)->block(15, function () use ($payment) {
                 $payment->refresh();
                 $application = Application::findOrFail($payment->application_id);
 
@@ -122,7 +114,7 @@ class MpsLicense
         }
 
         $data     = $this->licenseData($application, $address, $payment);
-        $response = $this->post('savelesen', $data, $application->ref_no);
+        $response = $this->post('ilesen/savelesen', $data, $application->ref_no);
         if (($response['status'] ?? null) != 'success') {
             return false;
         }
@@ -153,7 +145,7 @@ class MpsLicense
             'token'       => hash_hmac('sha256', $payload, self::RECEIPT_KEY),
         ];
 
-        $response             = $this->post('saveresit', $data, $application->ref_no, true);
+        $response             = $this->post('ilesen/saveresit', $data, $application->ref_no, true);
         $payment->mps_status  = $response['status'] ?? 'error';
         $payment->mps_message = mb_substr($this->text($response['message'] ?? ''), 0, 255);
         $payment->save();
@@ -176,10 +168,10 @@ class MpsLicense
             'jantina'       => ($requestor->gender == 'male') ? 'L' : 'P',
             'tkh_lahir'     => $this->birthdate($requestor->ic_no),
             'permastautin'  => $application->is_resident ?: 'yes',
-            'unit'          => $this->limit($address->unit),
-            'namaJalan'     => $this->limit($address->street),
-            'daerah'        => $this->limit($address->district),
-            'city'          => $this->limit($address->city),
+            'unit'          => $this->limit($address->unit, self::MAX_LENGTH),
+            'namaJalan'     => $this->limit($address->street, self::MAX_LENGTH),
+            'daerah'        => $this->limit($address->district, self::MAX_LENGTH),
+            'city'          => $this->limit($address->city, self::MAX_LENGTH),
             'poskod'        => $address->postcode,
             'namaSyarikat'  => $application->name,
             'noSSM'         => $ssm_no,
@@ -222,79 +214,11 @@ class MpsLicense
         return $activities;
     }
 
-    private function post($endpoint, array $data, $application_ref_no, $multipart = false)
-    {
-        $curl = curl_init();
-        curl_setopt($curl, CURLOPT_URL, self::API_URL . $endpoint);
-        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($curl, CURLOPT_TIMEOUT, self::TIMEOUT);
-        if ($multipart) {
-            curl_setopt($curl, CURLOPT_POST, true);
-            curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
-        } else {
-            curl_setopt($curl, CURLOPT_ENCODING, '');
-            curl_setopt($curl, CURLOPT_MAXREDIRS, 10);
-            curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
-            curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'POST');
-            curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($data, JSON_THROW_ON_ERROR));
-            curl_setopt($curl, CURLOPT_HTTPHEADER, [
-                'Content-Type: application/json',
-                'Accept: application/json',
-            ]);
-        }
-
-        $body   = curl_exec($curl);
-        $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-        $error  = curl_error($curl) ?: null;
-        curl_close($curl);
-        $result = json_decode((string) $body, true);
-
-        $success = is_array($result) && ($result['status'] ?? null) == 'success';
-        unset($data['token']);
-        \Log::log($success ? 'info' : 'error', 'MPS API ' . $endpoint . ($success ? ' berjaya' : ' gagal'), [
-            'application' => $application_ref_no,
-            'http_status' => $status,
-            'error'       => $error,
-            'response'    => $success ? $result : mb_substr((string) $body, 0, 2000),
-            'somedata'    => $data,
-        ]);
-
-        return is_array($result) ? $result : [];
-    }
-
     private function birthdate($ic_no)
     {
         $year = substr($ic_no, 0, 2);
         $year = ($year > date('y')) ? '19' . $year : '20' . $year;
         return date('Y-m-d', strtotime($year . '-' . substr($ic_no, 2, 2) . '-' . substr($ic_no, 4, 2)));
-    }
-
-    private function ssmNo($value)
-    {
-        $ssm_no = trim($value);
-        if (preg_match('/\((.*?)\)/', $ssm_no, $bracket) && trim($bracket[1]) !== '') {
-            $ssm_no = trim($bracket[1]);
-        }
-        if (mb_strlen($ssm_no) <= self::MAX_SSM) {
-            return $ssm_no;
-        }
-
-        $parts = preg_split('/\s+\/\s+/', $ssm_no, -1, PREG_SPLIT_NO_EMPTY);
-        usort($parts, function ($a, $b) {
-            return mb_strlen($a) <=> mb_strlen($b);
-        });
-        return mb_substr(preg_replace('/\s+/', '', $parts[0]), 0, self::MAX_SSM);
-    }
-
-    private function limit($value)
-    {
-        return mb_substr((string) $value, 0, self::MAX_LENGTH);
-    }
-
-    private function text($value)
-    {
-        return is_string($value) ? $value : json_encode($value);
     }
 
     private function normalize($value)

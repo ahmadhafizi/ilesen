@@ -15,6 +15,7 @@ use App\Models\PermitType;
 use App\Models\User;
 use App\Notifications\SendPermitCertificate;
 use App\Notifications\SendPermitProcessing;
+use App\Services\MpsPermit;
 use Barryvdh\DomPDF\Facade\Pdf;
 use DB;
 use Exception;
@@ -1401,13 +1402,16 @@ class PermitController extends Controller
                             ];
                             $hawker->notify(new SendPermitCertificate($content1));
                         }
-                        $permit->account_no     = 'PO-' . rand(100000, 999999);
-                        $permit->series_no      = date('Y') . rand(10000000, 99999999);
-                        $permit->file_no        = 'MPS 2/6-' . rand(100, 999) . ' ' . ' (G)';
+                        if (empty(Permit::where('id', $permit->id)->value('mps_status'))) {
+                            $permit->account_no = 'PO-' . rand(100000, 999999);
+                            $permit->series_no  = date('Y') . rand(10000000, 99999999);
+                            $permit->file_no    = 'MPS 2/6-' . rand(100, 999) . ' ' . ' (G)';
+                        }
                         $permit->status         = 'success';
                         $permit->payment_status = 'success';
                         $permit->save();
                     }
+                    app(MpsPermit::class)->send($permit);
                 } else {
                     //
                 }

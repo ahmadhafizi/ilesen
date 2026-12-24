@@ -115,7 +115,12 @@
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label">Nama Bank <span class="required">*</span></label>
-                                    <input type="text" class="form-control" name="upload[{{ $permit_document->document_code }}][info][Nama Bank]" placeholder="" required>
+                                    <select class="form-control" name="upload[{{ $permit_document->document_code }}][info][Nama Bank]" required>
+                                        <option value="">-- Pilih Bank --</option>
+                                        @foreach(\App\Services\MpsPermit::BANK_NAMES as $bank_name)
+                                        <option value="{{ $bank_name }}">{{ $bank_name }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label">Cawangan Bank <span class="required">*</span></label>
@@ -154,7 +159,12 @@
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label">Nama Bank <span class="required">*</span></label>
-                                    <input type="text" class="form-control" name="upload[{{ $permit_document->document_code }}][info][Nama Bank]" placeholder="" required>
+                                    <select class="form-control" name="upload[{{ $permit_document->document_code }}][info][Nama Bank]" required>
+                                        <option value="">-- Pilih Bank --</option>
+                                        @foreach(\App\Services\MpsPermit::BANK_NAMES as $bank_name)
+                                        <option value="{{ $bank_name }}">{{ $bank_name }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label">Cawangan Bank <span class="required">*</span></label>
