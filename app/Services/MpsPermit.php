@@ -376,7 +376,7 @@ class MpsPermit extends MpsService
             'poskod'             => $this->limit($address->postcode, 5),
             'namaSyarikat'       => $this->upper($permit->name, 80),
             'noSSM'              => $ssm_no,
-            'lokasi'             => $this->upper($this->fullAddress($address), 80),
+            'lokasi'             => $this->upper($this->fullAddress($address), 70),
             'kodZon'             => self::ZONES[strtoupper(trim($address->unit))] ?? '',
             'tkhMula'            => $period['start']->format('d/m/Y'),
             'tkhTamat'           => $period['end']->format('d/m/Y'),
