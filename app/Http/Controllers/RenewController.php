@@ -12,6 +12,7 @@ use App\Models\Representative;
 use App\Models\Requestor;
 use App\Models\StoreSign;
 use App\Notifications\SendRenewCertificate;
+use App\Services\MpsRenewal;
 use DataTables;
 use DB;
 use Exception;
@@ -373,10 +374,7 @@ class RenewController extends Controller
                     $application->expiration_date = $renew->new_expiration_date;
                     $application->save();
 
-                    if (empty($application->mps_status)) {
-                        // START MPS API SAVELESEN //
-                        // END MPS API SAVELESEN //
-                    }
+                    app(MpsRenewal::class)->send($payment);
                 } else {
                     $renew->payment_status = 'failed';
                     $renew->save();
