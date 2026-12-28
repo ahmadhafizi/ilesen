@@ -12,6 +12,7 @@ use App\Models\Requestor;
 use App\Models\StoreSign;
 use App\Notifications\SendCancellationCertificate;
 use App\Notifications\SendOtpCode;
+use App\Services\MpsCancellation;
 use DataTables;
 use DB;
 use Exception;
@@ -163,9 +164,25 @@ class ApplicationTerminateController extends Controller
             abort(404);
         }
 
-        $application->status = 'terminated';
-        $application->remark = $request->cancellation_reason;
+        $otp_session = 'pembatalan_otp.' . $application->id;
+        if ((int) $request->session()->get($otp_session) < now()->subMinutes(30)->timestamp) {
+            Session::flash('icon', 'error');
+            Session::flash('message', 'Sila sahkan kod OTP sebelum meneruskan pembatalan lesen.');
+            return redirect()->back()->withInput();
+        }
+        $reason = trim((string) $request->cancellation_reason);
+        if ($reason === '') {
+            Session::flash('icon', 'error');
+            Session::flash('message', 'Sila nyatakan alasan pembatalan lesen');
+            return redirect()->back();
+        }
+
+        $application->terminated_at = now();
+        $application->status        = 'terminated';
+        $application->remark        = $reason;
         $application->save();
+        $request->session()->forget($otp_session);
+        app(MpsCancellation::class)->send($application);
         \Log::info('Public batalkan lesen id:' . $application->id . ' - ref_no:' . $application->ref_no);
 
         $sid       = config('app.twilio_sid');
@@ -261,6 +278,7 @@ class ApplicationTerminateController extends Controller
             if ($otp->created_at->lt(now()->subMinutes(5))) {
                 throw new Exception('Kod OTP telah tamat tempoh. Sila mohon kod OTP baharu.');
             }
+            $request->session()->put('pembatalan_otp.' . $application->id, now()->timestamp);
             return response()->json([
                 'success'  => true,
                 'verified' => true,

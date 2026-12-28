@@ -64,20 +64,22 @@ Route::prefix('pematuhan')->group(function () {
     Route::get('/requestor/{id1}/{id2}/feedback', 'ComplianceFeedbackController@feedback');
     Route::post('/requestor/{id1}/{id2}/feedback/store', 'ComplianceFeedbackController@feedbackStore');
 
-    Route::get('/officer/{id1}/{id2}', 'ComplianceController@index');
-    Route::post('/officer/{id1}/{id2}/index/store', 'ComplianceController@indexStore');
-    Route::get('/officer/{id1}/{id2}/amendment', 'ComplianceController@amendment');
-    Route::post('/officer/{id1}/{id2}/amendment/store', 'ComplianceController@amendmentStore');
-    Route::get('/officer/{id1}/{id2}/amendment/delete', 'ComplianceController@amendmentDelete');
-    Route::get('/officer/{id1}/{id2}/document', 'ComplianceController@document');
-    Route::post('/officer/{id1}/{id2}/document/store', 'ComplianceController@documentStore');
-    Route::get('/officer/{id1}/{id2}/{id3}/risk', 'ComplianceController@risk');
-    Route::post('/officer/{id1}/{id2}/{id3}/risk/store', 'ComplianceController@riskStore');
+    Route::group(['middleware' => ['auth', 'verified', 'role:officer']], function () {
+        Route::get('/officer/{id1}/{id2}', 'ComplianceController@index');
+        Route::post('/officer/{id1}/{id2}/index/store', 'ComplianceController@indexStore');
+        Route::get('/officer/{id1}/{id2}/amendment', 'ComplianceController@amendment');
+        Route::post('/officer/{id1}/{id2}/amendment/store', 'ComplianceController@amendmentStore');
+        Route::get('/officer/{id1}/{id2}/amendment/delete', 'ComplianceController@amendmentDelete');
+        Route::get('/officer/{id1}/{id2}/document', 'ComplianceController@document');
+        Route::post('/officer/{id1}/{id2}/document/store', 'ComplianceController@documentStore');
+        Route::get('/officer/{id1}/{id2}/{id3}/risk', 'ComplianceController@risk');
+        Route::post('/officer/{id1}/{id2}/{id3}/risk/store', 'ComplianceController@riskStore');
 
-    Route::get('/officer/{id1}/{id2}/result', 'ComplianceController@result');
-    Route::get('/officer/{id1}/{id2}/notify', 'ComplianceController@notify');
-    Route::get('/officer/{id1}/{id2}/complete', 'ComplianceController@complete');
-    Route::get('/officer/{id1}/{id2}/cancel', 'ComplianceController@cancel');
+        Route::get('/officer/{id1}/{id2}/result', 'ComplianceController@result');
+        Route::get('/officer/{id1}/{id2}/notify', 'ComplianceController@notify');
+        Route::get('/officer/{id1}/{id2}/complete', 'ComplianceController@complete');
+        Route::post('/officer/{id1}/{id2}/cancel', 'ComplianceController@cancel');
+    });
 
     Route::get('license/select/{id}', 'LicenseController@selectCompliance');
 });
@@ -101,10 +103,10 @@ Route::prefix('pembatalan')->group(function () {
     Route::get('/', 'ApplicationTerminateController@index');
     Route::get('/list/data', 'ApplicationTerminateController@getData');
     Route::get('/application/detail/{application_ref_no}/edit', 'ApplicationTerminateController@edit');
-    Route::post('/application/detail/{application_ref_no}/update', 'ApplicationTerminateController@update');
+    Route::post('/application/detail/{application_ref_no}/update', 'ApplicationTerminateController@update')->middleware('throttle:pembatalan');
 
-    Route::post('/otp/request/{application_ref_no}', 'ApplicationTerminateController@requestOtp');
-    Route::post('/otp/verify/{application_ref_no}', 'ApplicationTerminateController@verifyOtp');
+    Route::post('/otp/request/{application_ref_no}', 'ApplicationTerminateController@requestOtp')->middleware('throttle:pembatalan');
+    Route::post('/otp/verify/{application_ref_no}', 'ApplicationTerminateController@verifyOtp')->middleware('throttle:pembatalan');
 });
 
 Route::prefix('pembaharuan')->group(function () {
@@ -247,7 +249,7 @@ Route::group(['middleware' => ['auth', 'verified']], function () {
             Route::get('pematuhan/feedback/{id1}', 'OfficerController@feedback');
 
             Route::get('pematuhan/complete/{id1}/{id2}', 'OfficerController@complete');
-            Route::get('pematuhan/cancel/{id1}/{id2}', 'OfficerController@cancel');
+            Route::post('pematuhan/cancel/{id1}/{id2}', 'OfficerController@cancel');
 
             Route::post('change_zone', 'OfficerController@changeZone');
 

@@ -140,7 +140,7 @@
                 <div class="card-body">
                     <label for="cancellation_reason" class="form-label"> Sila nyatakan alasan pembatalan lesen anda. </label>
                     <textarea class="form-control" name="cancellation_reason" id="cancellation_reason" rows="5" placeholder="Masukkan alasan pembatalan lesen..." required
-></textarea>
+>{{ old('cancellation_reason') }}</textarea>
                 </div>
             </div>
         </div>

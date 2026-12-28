@@ -336,11 +336,20 @@
             }
         })
         $('#btn-cancel').click(function(e) {
-            var r = confirm("Anda pasti untuk BATALKAN LESEN? Tekan 'OK' untuk meneruskan.");
-            if (r == true) {
-            } else {
-                e.preventDefault();
+            e.preventDefault();
+            var reason = prompt("Anda pasti untuk BATALKAN LESEN? Sila nyatakan alasan pembatalan (maksimum 80 aksara).");
+            if (reason === null) {
+                return;
             }
+            if (!reason.trim()) {
+                alert('Sila nyatakan alasan pembatalan lesen.');
+                return;
+            }
+            $('<form>', { method: 'POST', action: $(this).attr('href') })
+                .append($('<input>', { type: 'hidden', name: '_token', value: '{{ csrf_token() }}' }))
+                .append($('<input>', { type: 'hidden', name: 'cancellation_reason', value: reason.trim() }))
+                .appendTo('body')
+                .submit();
         })
     })
 </script>

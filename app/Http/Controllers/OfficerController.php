@@ -23,6 +23,7 @@ use App\Notifications\SendComplianceApplicant;
 use App\Notifications\SendComplianceOfficer;
 use App\Notifications\SendKakilimaPayment;
 use App\Notifications\SendUpdatedCertificate;
+use App\Services\MpsCancellation;
 use DataTables;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -983,9 +984,18 @@ class OfficerController extends Controller
         }
         $requestor = Requestor::where('application_id', $application->id)->first();
 
+        $reason = trim((string) $request->cancellation_reason);
+        if ($reason === '') {
+            Session::flash('icon', 'error');
+            Session::flash('message', 'Sila nyatakan alasan pembatalan lesen');
+            return redirect()->back();
+        }
+
         $application->terminated_at = now();
         $application->status        = 'terminated';
+        $application->remark        = $reason;
         $application->save();
+        app(MpsCancellation::class)->send($application);
 
         $sid     = config('app.twilio_sid');
         $token   = config('app.twilio_token');

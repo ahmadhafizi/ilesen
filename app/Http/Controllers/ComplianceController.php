@@ -20,6 +20,7 @@ use App\Models\UserOfficer;
 use App\Notifications\SendCertificateTerminate;
 use App\Notifications\SendComplianceResult;
 use App\Notifications\SendUpdatedCertificate;
+use App\Services\MpsCancellation;
 use DB;
 use Exception;
 use Illuminate\Http\Request;
@@ -985,9 +986,18 @@ class ComplianceController extends Controller
         }
         $requestor = Requestor::where('application_id', $application->id)->first();
 
+        $reason = trim((string) $request->cancellation_reason);
+        if ($reason === '') {
+            Session::flash('icon', 'error');
+            Session::flash('message', 'Sila nyatakan alasan pembatalan lesen');
+            return redirect()->back();
+        }
+
         $application->terminated_at = now();
         $application->status        = 'terminated';
+        $application->remark        = $reason;
         $application->save();
+        app(MpsCancellation::class)->send($application);
 
         $sid     = config('app.twilio_sid');
         $token   = config('app.twilio_token');
