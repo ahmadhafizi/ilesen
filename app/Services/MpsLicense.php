@@ -19,7 +19,6 @@ class MpsLicense extends MpsService
     public const MAX_LENGTH   = 80;
 
     private const LICENSE_KEY = '46AE8436894C5';
-    private const RECEIPT_KEY = 'L3S3NO32O2G_';
 
     private const ABBREVIATIONS = [
         'TMN'    => 'TAMAN',
@@ -54,7 +53,7 @@ class MpsLicense extends MpsService
                 if ($payment->mps_status == 'success') {
                     return true;
                 }
-                return $this->sendReceipt($application, $payment);
+                return $this->saveReceipt($payment, $application->account_no, $application->ref_no);
             });
         } catch (\Throwable $ex) {
             \Log::error('MPS API gagal', [
@@ -124,33 +123,6 @@ class MpsLicense extends MpsService
         $application->series_no  = $response['nobill'];
         $application->file_no    = $response['nofail'];
         return $application->save();
-    }
-
-    private function sendReceipt(Application $application, Payment $payment)
-    {
-        if (empty($payment->mps_noresit)) {
-            $payment->mps_noresit = Payment::receiptNo();
-            $payment->save();
-        }
-
-        $paid_at = strtotime($payment->transaction_time);
-        $payload = 'L' . $application->account_no . '#' . $payment->amount . '_L3S3N_' . $payment->mps_noresit;
-        $data    = [
-            'datePayment' => date('Y-m-d', $paid_at),
-            'timePayment' => date('H:i:s', $paid_at),
-            'noakaun'     => (string) $application->account_no,
-            'amnt'        => (string) $payment->amount,
-            'rstno'       => $payment->mps_noresit,
-            'refno'       => $payment->ref_no,
-            'token'       => hash_hmac('sha256', $payload, self::RECEIPT_KEY),
-        ];
-
-        $response             = $this->post('ilesen/saveresit', $data, $application->ref_no, true);
-        $payment->mps_status  = $response['status'] ?? 'error';
-        $payment->mps_message = mb_substr($this->text($response['message'] ?? ''), 0, 255);
-        $payment->save();
-
-        return $payment->mps_status == 'success';
     }
 
     private function licenseData(Application $application, Address $address, Payment $payment)

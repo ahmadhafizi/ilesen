@@ -13,6 +13,7 @@ use App\Models\Representative;
 use App\Models\Requestor;
 use App\Models\StoreSign;
 use App\Notifications\SendAmendmentCertificate;
+use App\Services\MpsAmendment;
 use DataTables;
 use DB;
 use Exception;
@@ -889,10 +890,7 @@ class AmendmentController extends Controller
                     $application->total_price = $application->total_price + $amendment->subtotal_price;
                     $application->save();
 
-                    if (empty($amendment->mps_status)) {
-                        // START MPS API SAVELESEN //
-                        // END MPS API SAVELESEN //
-                    }
+                    app(MpsAmendment::class)->send($payment);
                 } else {
                     $application                 = Application::find($payment->application_id);
                     $application->payment_status = 'failed';

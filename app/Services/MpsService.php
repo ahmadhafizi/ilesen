@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Payment;
+
 abstract class MpsService
 {
     protected const API_URL      = 'https://apisim.mps.gov.my/api/';
@@ -9,6 +11,7 @@ abstract class MpsService
     protected const LOCK         = 'mps-license';
     protected const LOCK_SECONDS = 180;
     protected const MAX_SSM      = 15;
+    protected const RECEIPT_KEY  = 'L3S3NO32O2G_';
 
     public function enabled()
     {
@@ -54,6 +57,33 @@ abstract class MpsService
         ]);
 
         return is_array($result) ? $result : [];
+    }
+
+    protected function saveReceipt(Payment $payment, $account_no, $ref_no)
+    {
+        if (empty($payment->mps_noresit)) {
+            $payment->mps_noresit = Payment::receiptNo();
+            $payment->save();
+        }
+
+        $paid_at = strtotime($payment->transaction_time);
+        $payload = 'L' . $account_no . '#' . $payment->amount . '_L3S3N_' . $payment->mps_noresit;
+        $data    = [
+            'datePayment' => date('Y-m-d', $paid_at),
+            'timePayment' => date('H:i:s', $paid_at),
+            'noakaun'     => (string) $account_no,
+            'amnt'        => (string) $payment->amount,
+            'rstno'       => $payment->mps_noresit,
+            'refno'       => $payment->ref_no,
+            'token'       => hash_hmac('sha256', $payload, self::RECEIPT_KEY),
+        ];
+
+        $response             = $this->post('ilesen/saveresit', $data, $ref_no, true);
+        $payment->mps_status  = $response['status'] ?? 'error';
+        $payment->mps_message = mb_substr($this->text($response['message'] ?? ''), 0, 255);
+        $payment->save();
+
+        return $payment->mps_status == 'success';
     }
 
     protected function ssmNo($value)
