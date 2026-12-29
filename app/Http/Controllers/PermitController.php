@@ -1167,7 +1167,10 @@ class PermitController extends Controller
                     if (empty($permit)) {
                         abort(404);
                     }
-                    if ($permit->payment_status == 'pending') {
+                    if ($permit->status == 'pending') {
+                        $permit->status = 'processing';
+                        $permit->save();
+
                         $sid    = config('app.twilio_sid');
                         $token  = config('app.twilio_token');
                         $twilio = new Twilio($sid, $token);
@@ -1186,8 +1189,6 @@ class PermitController extends Controller
                             $hawker->notify(new SendPermitProcessing($content));
                         }
                     }
-                    $permit->status = 'processing';
-                    $permit->save();
                 } else {
                     //
                 }

@@ -183,6 +183,9 @@ class PermitController extends Controller
         if (empty($permit)) {
             abort(404);
         }
+        if ($permit->status != 'processing') {
+            return $this->notProcessing();
+        }
         if (!empty($permit->permit_type_id)) {
             $permit_type = PermitType::find($permit->permit_type_id);
             if (empty($permit_type)) {
@@ -221,6 +224,9 @@ class PermitController extends Controller
         $permit = Permit::where('ref_no', $ref_no)->first();
         if (empty($permit)) {
             abort(404);
+        }
+        if ($permit->status != 'processing') {
+            return $this->notProcessing();
         }
         $hawker = Hawker::where('permit_id', $permit->id)->where('role', 'owner')->first();
         if (empty($hawker)) {
@@ -301,6 +307,9 @@ class PermitController extends Controller
         $permit = Permit::where('ref_no', $ref_no)->first();
         if (empty($permit)) {
             abort(404);
+        }
+        if ($permit->status != 'processing') {
+            return $this->notProcessing();
         }
         $hawker = Hawker::where('permit_id', $permit->id)->where('role', 'owner')->first();
         if (empty($hawker)) {
@@ -448,5 +457,12 @@ class PermitController extends Controller
             'success' => true,
             'message' => 'Zone berjaya dikemaskini.',
         ]);
+    }
+
+    private function notProcessing()
+    {
+        Session::flash('icon', 'error');
+        Session::flash('message', 'Permit ini telah diproses. Status tidak boleh diubah lagi.');
+        return redirect(url('/officer1/permit/processing'));
     }
 }
