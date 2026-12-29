@@ -117,7 +117,7 @@ class MpsPaymentSender
         }
 
         $sent = $this->sentBefore($payment);
-        if ($sent) {
+        if ($sent && !$this->partPayment($payment)) {
             return 'Bayaran berganda. Bayaran ' . $sent->ref_no . ' untuk rekod yang sama sudah dihantar ke MPS (resit ' . $sent->mps_noresit . '). Sila semak sama ada bayaran ini perlu dipulangkan.';
         }
 
@@ -157,6 +157,17 @@ class MpsPaymentSender
         }
         return Payment::where('type', $payment->type)->where($keys)->where('id', '!=', $payment->id)
             ->where('status', 1)->where('mps_status', 'success')->first();
+    }
+
+    private function partPayment(Payment $payment)
+    {
+        if ($payment->type != MpsLicense::PAYMENT_TYPE) {
+            return false;
+        }
+        $total = Application::where('id', $payment->application_id)->value('total_price');
+        $paid  = Payment::where('type', $payment->type)->where('application_id', $payment->application_id)
+            ->where('status', 1)->sum('amount');
+        return round($paid, 2) == round($total, 2);
     }
 
     private function licenseProblem(Payment $payment)
