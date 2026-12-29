@@ -3,12 +3,56 @@
 namespace App\Services;
 
 use App\Http\Controllers\RenewController;
+use App\Models\Amendment;
 use App\Models\Application;
 use App\Models\Payment;
 use App\Models\Permit;
+use Illuminate\Support\Arr;
 
 class MpsPaymentSender
 {
+    private $previews = [];
+
+    public function preview(Payment $payment)
+    {
+        try {
+            $requests = $this->requests($payment);
+        } catch (\Throwable $ex) {
+            return ['error' => 'Maklumat tidak lengkap dalam iLesen', 'requests' => []];
+        }
+
+        return ['error' => null, 'requests' => array_map(function ($data) {
+            unset($data['token']);
+            return Arr::dot($data);
+        }, $requests)];
+    }
+
+    private function requests(Payment $payment)
+    {
+        $class = $this->serviceClass($payment) ?? MpsRenewal::class;
+        $mps   = $this->previews[$class] = $this->previews[$class] ?? app($class);
+
+        if ($mps instanceof MpsPermit) {
+            return $mps->preview(Permit::findOrFail($payment->model_id), $payment);
+        }
+
+        $record     = $mps instanceof MpsRenewal ? $mps->record($payment) : Application::find($payment->application_id);
+        $account_no = $record && $record->mps_status == 'success' ? $record->account_no : '';
+        $requests   = [];
+        if ($mps instanceof MpsLicense && $record && !$this->sentBefore($payment)) {
+            $requests['savelesen'] = $mps->preview($record, $payment);
+        }
+        if ($mps instanceof MpsAmendment && $record) {
+            $amendment = Amendment::find($payment->amendment_id);
+            $changes   = $amendment ? $mps->requests($amendment, $record, $payment) : [];
+            foreach ($changes as $i => $change) {
+                $requests['savepinda' . (count($changes) > 1 ? ' ' . ($i + 1) : '')] = ['noakaunlesen' => (string) $account_no] + $change;
+            }
+        }
+        $requests['saveresit'] = $mps->receiptData($payment, $account_no);
+        return $requests;
+    }
+
     public function send(Payment $payment)
     {
         $payment->refresh();
@@ -37,6 +81,9 @@ class MpsPaymentSender
         if ($payment->status != 1) {
             return 'Bayaran ini tidak berjaya di bank.';
         }
+        if ($payment->mps_manual_status == MpsManualRecord::PENDING) {
+            return 'Menunggu pengesahan rekod manual. Sahkan atau batalkan rekod manual dahulu.';
+        }
         if ($payment->type == RenewController::EXTENSION_PAYMENT_TYPE) {
             return 'MPS belum menyediakan API untuk bayaran lanjut tempoh lesen sementara.';
         }
@@ -62,18 +109,23 @@ class MpsPaymentSender
 
     private function service(Payment $payment)
     {
-        $services = [
+        $class = $this->serviceClass($payment);
+        return $class ? app($class) : null;
+    }
+
+    private function serviceClass(Payment $payment)
+    {
+        return [
             MpsLicense::PAYMENT_TYPE   => MpsLicense::class,
             MpsAmendment::PAYMENT_TYPE => MpsAmendment::class,
             MpsRenewal::LICENSE        => MpsRenewal::class,
             MpsRenewal::PERMIT         => MpsRenewal::class,
             MpsPermit::PROCESSING      => MpsPermit::class,
             MpsPermit::COMPLETE        => MpsPermit::class,
-        ];
-        return isset($services[$payment->type]) ? app($services[$payment->type]) : null;
+        ][$payment->type] ?? null;
     }
 
-    private function sentBefore(Payment $payment)
+    public function sentBefore(Payment $payment)
     {
         $keys = $payment->type == MpsAmendment::PAYMENT_TYPE ? ['amendment_id'] : ['application_id', 'model_id'];
         $keys = array_filter($payment->only($keys));

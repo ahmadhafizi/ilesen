@@ -167,13 +167,17 @@ class MpsPermit extends MpsService
 
     public function problem(Permit $permit)
     {
+        $payments = $this->payments($permit);
+        if ($payments->where('mps_manual_status', MpsManualRecord::PENDING)->isNotEmpty()) {
+            return self::MANUAL;
+        }
         if (!empty($permit->mps_status)) {
             return null;
         }
         if (empty(Hawker::where('permit_id', $permit->id)->where('role', 'owner')->value('ic_no'))) {
             return 'Tiada maklumat pemohon';
         }
-        if (!Address::where('permit_id', $permit->id)->where('type', 'business')->exists()) {
+        if (!Address::where('permit_id', (string) $permit->id)->where('type', 'business')->exists()) {
             return 'Tiada alamat';
         }
 
@@ -185,7 +189,6 @@ class MpsPermit extends MpsService
             return 'Tiada kodTransaksi untuk jenis permit ini';
         }
 
-        $payments = $this->payments($permit);
         if ($payments->where('type', self::COMPLETE)->isEmpty()) {
             return 'Tiada bayaran permit';
         }
@@ -311,27 +314,45 @@ class MpsPermit extends MpsService
     private function sendReceipt(Permit $permit, Payment $payment)
     {
         $this->assignReceiptNo($payment);
-
-        $paid_at = strtotime($payment->transaction_time);
-        $amount  = $this->money($this->receiptAmount($permit, $payment));
-        $payload = $permit->account_no . $amount . '_P3RM1T_' . $payment->mps_noresit;
-
-        $response = $this->post('permitlesen/savebayar', [
-            'mode'        => 'bayaran',
-            'datePayment' => date('d/m/Y', $paid_at),
-            'timePayment' => date('H:i:s', $paid_at),
-            'noakaun'     => (string) $permit->account_no,
-            'amnt'        => $amount,
-            'rstno'       => $payment->mps_noresit,
-            'refno'       => $payment->ref_no,
-            'token'       => hash_hmac('sha256', $payload, self::PERMIT_KEY),
-        ], $permit->ref_no, true);
+        $response = $this->post('permitlesen/savebayar', $this->paymentData($permit, $payment, $permit->account_no), $permit->ref_no, true);
 
         $payment->mps_status  = $response['status'] ?? 'error';
         $payment->mps_message = $this->limit($this->text($response['message'] ?? ''), 255);
         $payment->save();
 
         return $payment->mps_status == 'success';
+    }
+
+    private function paymentData(Permit $permit, Payment $payment, $account_no)
+    {
+        $paid_at = strtotime($payment->transaction_time);
+        $amount  = $this->money($this->receiptAmount($permit, $payment));
+        $payload = $account_no . $amount . '_P3RM1T_' . $payment->mps_noresit;
+        return [
+            'mode'        => 'bayaran',
+            'datePayment' => date('d/m/Y', $paid_at),
+            'timePayment' => date('H:i:s', $paid_at),
+            'noakaun'     => (string) $account_no,
+            'amnt'        => $amount,
+            'rstno'       => $payment->mps_noresit,
+            'refno'       => $payment->ref_no,
+            'token'       => hash_hmac('sha256', $payload, self::PERMIT_KEY),
+        ];
+    }
+
+    public function preview(Permit $permit, Payment $payment)
+    {
+        $requests = [];
+        if ($payment->type == self::COMPLETE) {
+            $requests['savebayar (saveinfo)'] = $this->permitData($permit);
+        }
+        if ($this->receiptAmount($permit, $payment) > 0) {
+            $requests['savebayar (bayaran)'] = $this->paymentData($permit, $payment, $permit->mps_status == 'success' ? $permit->account_no : '');
+        }
+        if ($payment->type == self::COMPLETE && $permit->charge_cagaran > 0) {
+            $requests['savecagaran'] = $this->cagaranData($permit, $payment);
+        }
+        return $requests;
     }
 
     private function sendCagaran(Permit $permit)
@@ -351,7 +372,7 @@ class MpsPermit extends MpsService
     private function permitData(Permit $permit)
     {
         $hawker  = Hawker::where('permit_id', $permit->id)->where('role', 'owner')->firstOrFail();
-        $address = Address::where('permit_id', $permit->id)->where('type', 'business')->firstOrFail();
+        $address = Address::where('permit_id', (string) $permit->id)->where('type', 'business')->firstOrFail();
         $payment = $this->payments($permit)->where('type', self::COMPLETE)->first();
         $charges = array_map([$this, 'money'], $this->charges($permit));
         $codes   = $this->codes($permit);
@@ -402,7 +423,7 @@ class MpsPermit extends MpsService
     private function cagaranData(Permit $permit, Payment $payment)
     {
         $hawker  = Hawker::where('permit_id', $permit->id)->where('role', 'owner')->firstOrFail();
-        $address = Address::where('permit_id', $permit->id)->where('type', 'business')->firstOrFail();
+        $address = Address::where('permit_id', (string) $permit->id)->where('type', 'business')->firstOrFail();
         $type    = PermitType::findOrFail($permit->permit_type_id);
         $bank    = $this->bank($permit);
         $period  = $this->period($permit);

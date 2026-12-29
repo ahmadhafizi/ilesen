@@ -2,7 +2,7 @@
 
 @section('content')
 @php
-    $sent     = $payment->mps_status == 'success';
+    $color    = ['Belum Dihantar' => 'bg-warning text-dark', 'Menunggu MPS' => 'bg-info text-white'][$status] ?? 'bg-success text-white';
     $sections = [
         'Maklumat Bayaran' => [
             'No Rujukan'     => $payment->ref_no,
@@ -26,14 +26,15 @@
             'Mesej MPS'                  => $payment->mps_message,
         ],
     ];
+    if ($payment->mps_manual_status) {
+        $sections['Penghantaran ke MPS']['Rekod Manual'] = $user . ' (' . date('d-m-Y H:i:s', strtotime($payment->mps_manual_at)) . ')';
+    }
 @endphp
 <div class="row mb-3">
     <div class="col-12 mb-3 d-flex justify-content-between align-items-center">
         <h5 class="mb-0">Maklumat Bayaran {{ $payment->ref_no }}</h5>
         <div class="d-flex gap-2">
-            @if(!$sent)
-            <button type="button" class="btn btn-success text-white btn-send-mps" data-url="{{ url('kewangan/bayaran/' . $payment->id . '/hantar') }}" data-ref="{{ $payment->ref_no }}" data-amount="{{ number_format($payment->amount, 2) }}">Hantar ke MPS</button>
-            @endif
+            @include('kewangan.buttons')
             <a class="btn btn-secondary text-white" href="{{ url('kewangan/home') }}" onclick="if (document.referrer.indexOf('{{ url('kewangan/home') }}') === 0) { history.back(); return false; }">Kembali</a>
         </div>
     </div>
@@ -46,7 +47,7 @@
                     @if($loop->last)
                     <tr>
                         <th class="ps-0" style="width: 40%" scope="row">Status</th>
-                        <td><span class="badge {{ $sent ? 'bg-success text-white' : 'bg-warning text-dark' }}">{{ $sent ? 'Sudah Dihantar' : 'Belum Dihantar' }}</span></td>
+                        <td><span class="badge {{ $color }}">{{ $status }}</span></td>
                     </tr>
                     @endif
                     @foreach($rows as $label => $value)

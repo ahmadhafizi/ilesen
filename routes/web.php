@@ -296,8 +296,10 @@ Route::group(['middleware' => ['auth', 'verified']], function () {
             });
             Route::get('home', 'KewanganController@index');
             Route::get('bayaran/data', 'KewanganController@getData');
+            Route::get('bayaran/excel', 'KewanganController@export');
             Route::get('bayaran/{id}', 'KewanganController@detail')->where('id', '[0-9]+');
             Route::post('bayaran/{id}/hantar', 'KewanganController@send')->where('id', '[0-9]+');
+            Route::post('bayaran/{id}/manual/{step}', 'KewanganController@manual')->where(['id' => '[0-9]+', 'step' => 'jana|sahkan|batal']);
         });
     });
 });

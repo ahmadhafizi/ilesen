@@ -67,6 +67,10 @@ class MpsAmendment extends MpsService
 
     public function problem(Payment $payment)
     {
+        if ($this->manualProblem($payment)) {
+            return $this->manualProblem($payment);
+        }
+
         $amendment = Amendment::find($payment->amendment_id);
         if ($amendment && $amendment->mps_status == 'success') {
             return null;

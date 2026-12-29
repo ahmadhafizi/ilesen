@@ -14,6 +14,7 @@ abstract class MpsService
     protected const LOCK_SECONDS = 180;
     protected const MAX_SSM      = 15;
     protected const RECEIPT_KEY  = 'L3S3NO32O2G_';
+    protected const MANUAL       = 'Menunggu pengesahan rekod manual. Sahkan atau batalkan rekod manual dahulu.';
 
     private $mock  = false;
     private $error = null;
@@ -27,6 +28,11 @@ abstract class MpsService
     {
         $this->mock = app()->environment('local');
         return $this;
+    }
+
+    public function manualProblem(Payment $payment)
+    {
+        return $payment->mps_manual_status == MpsManualRecord::PENDING ? self::MANUAL : null;
     }
 
     public function error()
@@ -129,9 +135,19 @@ abstract class MpsService
             $payment->save();
         }
 
+        $response             = $this->post('ilesen/saveresit', $this->receiptData($payment, $account_no), $ref_no, true);
+        $payment->mps_status  = $response['status'] ?? 'error';
+        $payment->mps_message = mb_substr($this->text($response['message'] ?? ''), 0, 255);
+        $payment->save();
+
+        return $payment->mps_status == 'success';
+    }
+
+    public function receiptData(Payment $payment, $account_no)
+    {
         $paid_at = strtotime($payment->transaction_time);
         $payload = 'L' . $account_no . '#' . $payment->amount . '_L3S3N_' . $payment->mps_noresit;
-        $data    = [
+        return [
             'datePayment' => date('Y-m-d', $paid_at),
             'timePayment' => date('H:i:s', $paid_at),
             'noakaun'     => (string) $account_no,
@@ -140,13 +156,6 @@ abstract class MpsService
             'refno'       => $payment->ref_no,
             'token'       => hash_hmac('sha256', $payload, self::RECEIPT_KEY),
         ];
-
-        $response             = $this->post('ilesen/saveresit', $data, $ref_no, true);
-        $payment->mps_status  = $response['status'] ?? 'error';
-        $payment->mps_message = mb_substr($this->text($response['message'] ?? ''), 0, 255);
-        $payment->save();
-
-        return $payment->mps_status == 'success';
     }
 
     protected function ssmNo($value)

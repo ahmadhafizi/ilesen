@@ -126,6 +126,17 @@ class MpsLicense extends MpsService
         return $application->save();
     }
 
+    public function preview(Application $application, Payment $payment)
+    {
+        $address = Address::where('application_id', $application->id)->where('type', 'business')->firstOrFail();
+        if ($application->mps_status != 'success') {
+            $match         = $this->matchZone($address);
+            $address->zone = $match['zone'];
+            $address->code = $match['code'];
+        }
+        return $this->licenseData($application, $address, $payment);
+    }
+
     private function licenseData(Application $application, Address $address, Payment $payment)
     {
         $requestor = Requestor::where('application_id', $application->id)->firstOrFail();

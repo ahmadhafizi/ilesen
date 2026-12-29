@@ -47,6 +47,10 @@ class MpsRenewal extends MpsService
 
     public function problem(Payment $payment)
     {
+        if ($this->manualProblem($payment)) {
+            return $this->manualProblem($payment);
+        }
+
         $record = $this->record($payment);
         $name   = $payment->type == self::PERMIT ? 'permit' : 'lesen';
         if (empty($record)) {

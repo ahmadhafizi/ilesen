@@ -10,7 +10,10 @@ use App\Models\Permit;
 use App\Models\PermitType;
 use App\Models\Renew;
 use App\Models\Requestor;
+use App\Models\User;
+use App\Services\MpsManualRecord;
 use App\Services\MpsPaymentSender;
+use App\Services\XlsxFile;
 use DataTables;
 use Illuminate\Http\Request;
 
@@ -53,17 +56,14 @@ class KewanganController extends Controller
         ]);
     }
 
-    public function getData(Request $request)
+    public function getData(Request $request, MpsPaymentSender $sender, MpsManualRecord $manual)
     {
         $query = $this->filtered($request->jenis, $request->status)->orderBy('transaction_time', 'desc')->orderBy('id', 'desc');
 
         return DataTables::eloquent($query)
             ->addIndexColumn()
             ->filter(function ($query) use ($request) {
-                $keyword = trim((string) $request->input('search.value'));
-                if ($keyword !== '') {
-                    $this->search($query, $keyword);
-                }
+                $this->search($query, $request->input('search.value'));
             })
             ->addColumn('date', function ($payment) {
                 return $this->paidAt($payment);
@@ -82,30 +82,70 @@ class KewanganController extends Controller
                 return number_format($payment->amount, 2);
             })
             ->addColumn('mps', function ($payment) {
-                $html = $payment->mps_status == 'success'
-                    ? '<span class="badge bg-success text-white">Sudah Dihantar</span>'
-                    : '<span class="badge bg-warning text-dark">Belum Dihantar</span>';
-                if ($payment->mps_status == 'success' && $payment->type == 'permit penjaja complete') {
-                    $permit = Permit::find($payment->model_id);
-                    if ($permit && $permit->charge_cagaran > 0 && $permit->cagaran_mps_status != 'success') {
-                        $html .= '<br><span class="badge bg-warning text-dark mt-1">Cagaran Belum Dihantar</span>';
-                    }
+                $color = ['Belum Dihantar' => 'bg-warning text-dark', 'Menunggu MPS' => 'bg-info text-white'][$this->mpsStatus($payment)] ?? 'bg-success text-white';
+                $html  = '<span class="badge ' . $color . '">' . $this->mpsStatus($payment) . '</span>';
+                if ($this->cagaranUnsent($payment)) {
+                    $html .= '<br><span class="badge bg-warning text-dark mt-1">Cagaran Belum Dihantar</span>';
                 }
                 return $html;
             })
-            ->addColumn('detail', function ($payment) {
-                $html = '<a class="btn btn-primary btn-sm text-white px-3" href="' . url('kewangan/bayaran/' . $payment->id) . '">Maklumat</a>';
-                if ($payment->mps_status != 'success') {
-                    $html .= '<button type="button" class="btn btn-success btn-sm text-white px-3 text-nowrap btn-send-mps" data-url="' . url('kewangan/bayaran/' . $payment->id . '/hantar') . '" data-ref="' . e($payment->ref_no) . '" data-amount="' . number_format($payment->amount, 2) . '">Hantar ke MPS</button>';
-                }
-                return '<div class="d-grid gap-2">' . $html . '</div>';
+            ->addColumn('data', function ($payment) use ($sender) {
+                return view('kewangan.data', $sender->preview($payment))->render();
             })
-            ->only(['DT_RowIndex', 'date', 'ref_no', 'payer', 'jenis', 'receipt', 'total', 'mps', 'detail'])
-            ->rawColumns(['payer', 'mps', 'detail'])
+            ->addColumn('detail', function ($payment) use ($manual) {
+                return view('kewangan.buttons', ['payment' => $payment, 'manual' => $manual->problem($payment) === null, 'list' => true])->render();
+            })
+            ->only(['DT_RowIndex', 'date', 'ref_no', 'payer', 'jenis', 'receipt', 'total', 'mps', 'data', 'detail'])
+            ->rawColumns(['payer', 'mps', 'data', 'detail'])
             ->toJson();
     }
 
-    public function detail(Request $request, $id)
+    public function export(Request $request, MpsPaymentSender $sender)
+    {
+        set_time_limit(300);
+        $query = $this->filtered($request->jenis, $request->status);
+        $this->search($query, $request->cari);
+
+        $columns = [
+            'No' => 6, 'Tarikh Bayaran' => 20, 'No Rujukan' => 24, 'Syarikat' => 40, 'Nama' => 36, 'Jenis Bayaran' => 32,
+            'No Resit' => 16, 'Jumlah (RM)' => 14, 'Status MPS' => 24, 'Status Cagaran' => 18,
+        ];
+        $rows   = [];
+        $params = [];
+        foreach ($query->orderBy('transaction_time', 'desc')->orderBy('id', 'desc')->get() as $payment) {
+            $payer   = $this->payer($payment);
+            $cagaran = $payment->type == 'permit penjaja complete' && $payer['record'] && $payer['record']->charge_cagaran > 0;
+            $data    = $this->exportData($sender->preview($payment));
+            $params += array_fill_keys(array_keys($data), 22);
+            $rows[]  = [[
+                count($rows) + 1,
+                $this->paidAt($payment),
+                $payment->ref_no,
+                $payer['company'],
+                $payer['name'],
+                $this->typeName($payment->type),
+                $payment->mps_noresit,
+                (float) $payment->amount,
+                $this->mpsStatus($payment),
+                $cagaran ? ($payer['record']->cagaran_mps_status == 'success' ? 'Sudah Dihantar' : 'Belum Dihantar') : '',
+            ], $data];
+        }
+
+        $params = $this->sortParams($params);
+        $file   = new XlsxFile($columns + $params);
+        foreach ($rows as [$values, $data]) {
+            foreach ($params as $param => $width) {
+                $values[] = isset($data[$param]) ? (string) $data[$param] : '';
+            }
+            $file->add($values);
+        }
+
+        return response()->download($file->save(), 'senarai-bayaran-' . date('Y-m-d-His') . '.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend();
+    }
+
+    public function detail(Request $request, MpsManualRecord $manual, $id)
     {
         $payment = $this->paid()->where('id', $id)->firstOrFail();
         $payer   = $this->payer($payment);
@@ -114,6 +154,9 @@ class KewanganController extends Controller
         return view('kewangan.detail')->with([
             'payment' => $payment,
             'payer'   => $payer,
+            'status'  => $this->mpsStatus($payment),
+            'manual'  => $manual->problem($payment) === null,
+            'user'    => $payment->mps_manual_by ? User::where('id', $payment->mps_manual_by)->value('name') : null,
             'type'    => $this->typeName($payment->type),
             'date'    => $this->paidAt($payment),
             'channel' => ['1' => 'FPX', '5' => 'Kad Kredit / Debit'][(int) $payment->channel] ?? $payment->channel,
@@ -130,6 +173,24 @@ class KewanganController extends Controller
             'success' => $problem === null,
             'message' => $problem ?? 'Bayaran ' . $payment->ref_no . ' berjaya dihantar ke MPS. No resit: ' . $payment->mps_noresit,
             'mock'    => !app()->environment('production'),
+        ]);
+    }
+
+    public function manual(Request $request, MpsManualRecord $manual, $id, $step)
+    {
+        $payment = $this->paid()->where('id', $id)->firstOrFail();
+        if ($step == 'jana') {
+            $problem = $manual->generate($payment, $request->user()->id);
+        } elseif ($step == 'sahkan') {
+            $problem = $manual->confirm($payment, $request->user()->id);
+        } else {
+            $problem = $manual->cancel($payment);
+        }
+
+        return response()->json([
+            'success' => $problem === null,
+            'message' => $problem,
+            'receipt' => $payment->mps_noresit,
         ]);
     }
 
@@ -154,8 +215,65 @@ class KewanganController extends Controller
             });
     }
 
+    private function mpsStatus(Payment $payment)
+    {
+        if ($payment->mps_status == 'success') {
+            return $payment->mps_manual_status == MpsManualRecord::CONFIRMED ? 'Sudah Dihantar (Manual)' : 'Sudah Dihantar';
+        }
+        return $payment->mps_manual_status == MpsManualRecord::PENDING ? 'Menunggu MPS' : 'Belum Dihantar';
+    }
+
+    private function cagaranUnsent(Payment $payment)
+    {
+        if ($payment->mps_status != 'success' || $payment->type != 'permit penjaja complete') {
+            return false;
+        }
+        $permit = Permit::find($payment->model_id);
+        return $permit && $permit->charge_cagaran > 0 && $permit->cagaran_mps_status != 'success';
+    }
+
+    private function exportData(array $preview)
+    {
+        $values = $preview['error'] ? ['Ralat Data MPS' => $preview['error']] : [];
+        foreach ($preview['requests'] as $api => $data) {
+            foreach ($data as $param => $value) {
+                $values[($api == 'savepinda' ? 'savepinda 1' : $api) . ': ' . $param] = $value;
+            }
+        }
+        return $values;
+    }
+
+    private function sortParams(array $params)
+    {
+        $apis  = array_flip(['savelesen', 'savepinda', 'savebayar', 'savecagaran', 'saveresit']);
+        $order = [];
+        $first = [];
+        foreach (array_keys($params) as $i => $param) {
+            [$api, $name]  = array_pad(explode(': ', $param, 2), 2, '');
+            $parts         = explode('.', $name);
+            $group         = $api . ': ' . $parts[0];
+            $first[$api]   = $first[$api] ?? $this->apiNumber($api, $i);
+            $first[$group] = $first[$group] ?? $i;
+            $order[$param] = [$apis[explode(' ', $api)[0]] ?? -1, $first[$api], $first[$group], (int) ($parts[1] ?? 0), $i];
+        }
+        uksort($params, function ($a, $b) use ($order) {
+            return $order[$a] <=> $order[$b];
+        });
+        return $params;
+    }
+
+    private function apiNumber($api, $default)
+    {
+        return preg_match('/ (\d+)$/', $api, $match) ? (int) $match[1] : $default;
+    }
+
     private function search($query, $keyword)
     {
+        $keyword = trim((string) $keyword);
+        if ($keyword === '') {
+            return;
+        }
+
         $like         = '%' . addcslashes($keyword, '\\%_') . '%';
         $applications = Application::select('id')->where(function ($query) use ($like) {
             $query->where('name', 'like', $like)->orWhere('ref_no', 'like', $like)->orWhere('account_no', 'like', $like)
