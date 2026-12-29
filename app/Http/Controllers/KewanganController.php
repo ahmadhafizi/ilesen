@@ -89,13 +89,16 @@ class KewanganController extends Controller
                 }
                 return $html;
             })
+            ->addColumn('reason', function ($payment) use ($sender) {
+                return (string) $sender->reason($payment);
+            })
             ->addColumn('data', function ($payment) use ($sender) {
                 return view('kewangan.data', $sender->preview($payment))->render();
             })
             ->addColumn('detail', function ($payment) use ($manual) {
                 return view('kewangan.buttons', ['payment' => $payment, 'manual' => $manual->problem($payment) === null, 'list' => true])->render();
             })
-            ->only(['DT_RowIndex', 'date', 'ref_no', 'payer', 'jenis', 'receipt', 'total', 'mps', 'data', 'detail'])
+            ->only(['DT_RowIndex', 'date', 'ref_no', 'payer', 'jenis', 'receipt', 'total', 'mps', 'reason', 'data', 'detail'])
             ->rawColumns(['payer', 'mps', 'data', 'detail'])
             ->toJson();
     }
@@ -108,7 +111,7 @@ class KewanganController extends Controller
 
         $columns = [
             'No' => 6, 'Tarikh Bayaran' => 20, 'No Rujukan' => 24, 'Syarikat' => 40, 'Nama' => 36, 'Jenis Bayaran' => 32,
-            'No Resit' => 16, 'Jumlah (RM)' => 14, 'Status MPS' => 24, 'Status Cagaran' => 18,
+            'No Resit' => 16, 'Jumlah (RM)' => 14, 'Status MPS' => 24, 'Status Cagaran' => 18, 'Sebab Belum Dihantar' => 60,
         ];
         $rows   = [];
         $params = [];
@@ -128,6 +131,7 @@ class KewanganController extends Controller
                 (float) $payment->amount,
                 $this->mpsStatus($payment),
                 $cagaran ? ($payer['record']->cagaran_mps_status == 'success' ? 'Sudah Dihantar' : 'Belum Dihantar') : '',
+                $sender->reason($payment),
             ], $data];
         }
 

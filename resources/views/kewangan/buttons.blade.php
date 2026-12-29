@@ -1,6 +1,6 @@
 @php
     $pending = $payment->mps_manual_status == 'pending' && $payment->mps_status != 'success';
-    $size    = empty($list) ? '' : 'btn-sm px-3 text-nowrap';
+    $size    = empty($list) ? '' : 'btn-sm px-2 text-nowrap';
     $url     = url('kewangan/bayaran/' . $payment->id);
 @endphp
 <div class="{{ empty($list) ? 'd-flex flex-wrap gap-2' : 'd-grid gap-2' }}" data-ref="{{ $payment->ref_no }}" data-amount="{{ number_format($payment->amount, 2) }}" data-receipt="{{ $payment->mps_noresit }}">

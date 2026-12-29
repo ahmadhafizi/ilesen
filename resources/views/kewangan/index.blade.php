@@ -23,8 +23,24 @@
     .status-belum {
         --status-tint: #FFEDD5;
     }
+    #payment_table .col-reason {
+        min-width: 140px;
+    }
+    #payment_table th,
+    #payment_table td {
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+    #payment_table th:last-child,
+    #payment_table td:last-child {
+        position: sticky;
+        right: -1px;
+    }
+    #payment_table td:last-child {
+        background-color: #fff;
+    }
     .mps-data {
-        min-width: 190px;
+        min-width: 165px;
         max-width: 280px;
         max-height: 170px;
         overflow-y: auto;
@@ -70,11 +86,13 @@
     </div>
     <div class="col-12 mb-3">
         <div class="card shadow">
-            <div class="card-body mx-2 overflow-auto">
+            <div class="card-body mx-2">
                 <h5>Senarai Bayaran</h5>
+                <div class="overflow-auto">
                 <table id="payment_table" class="table table-striped table-borderless" style="font-size: 70%; width: 100%">
                     <thead class="table-dark"></thead>
                 </table>
+                </div>
             </div>
         </div>
     </div>
@@ -144,6 +162,7 @@
                 { sTitle: 'No Resit', data: 'receipt' },
                 { sTitle: 'Jumlah (RM)', data: 'total', className: 'text-end' },
                 { sTitle: 'Status MPS', data: 'mps', className: 'text-center' },
+                { sTitle: 'Sebab Belum Dihantar', data: 'reason', className: 'col-reason' },
                 { sTitle: 'Data MPS', data: 'data' },
                 { sTitle: '', data: 'detail' },
             ],

@@ -76,6 +76,29 @@ class MpsPaymentSender
         return $mps->error() ?: 'Bayaran tidak dihantar. Sila maklumkan kepada pembangun sistem.';
     }
 
+    public function reason(Payment $payment)
+    {
+        if ($payment->mps_status == 'success') {
+            return $this->cagaranReason($payment);
+        }
+        $problem = $this->problem($payment);
+        if ($problem) {
+            return $problem;
+        }
+        return $payment->mps_message ? 'Jawapan MPS: ' . $payment->mps_message : null;
+    }
+
+    private function cagaranReason(Payment $payment)
+    {
+        $permit = $payment->type == MpsPermit::COMPLETE ? Permit::find($payment->model_id) : null;
+        $mps    = app(MpsPermit::class);
+        if (empty($permit) || !$mps->needsCagaran($permit)) {
+            return null;
+        }
+        $problem = $mps->cagaranProblem($permit);
+        return $problem ? 'Cagaran: ' . $problem : null;
+    }
+
     public function problem(Payment $payment)
     {
         if ($payment->status != 1) {
