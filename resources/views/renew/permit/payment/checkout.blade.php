@@ -26,14 +26,14 @@
                             </tr>
                             <tr>
                                 <td>Pembaharuan Permit Penjaja</td>
-                                <td class="text-end">{{ number_format(($permit->total_price), 2) }}</td>
+                                <td class="text-end">{{ number_format(($renew->total_price), 2) }}</td>
                             </tr>
                             <tr>
                                 <td colspan=2><hr></td>
                             </tr>
                             <tr>
                                 <td>Total</td>
-                                <td class="text-end fw-bold"><h2>RM{{ number_format(($permit->total_price), 2) }}</h2></td>
+                                <td class="text-end fw-bold"><h2>RM{{ number_format(($renew->total_price), 2) }}</h2></td>
                             </tr>
                         </table>
                         <hr>

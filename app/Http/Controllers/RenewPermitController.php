@@ -10,7 +10,7 @@ use App\Models\PermitType;
 use App\Models\Renew;
 use App\Notifications\SendRenewPermitCertificate;
 use App\Services\MpsRenewal;
-use Carbon\Carbon;
+use App\Services\PermitRenewal;
 use DataTables;
 use DB;
 use Exception;
@@ -112,11 +112,12 @@ class RenewPermitController extends Controller
             $data['helper'] = $helper;
         }
 
-        $duration = Carbon::parse($permit->tarikh_mula)->diffInDays($permit->tarikh_tamat);
+        $renewal = app(PermitRenewal::class);
 
         $data['permit']      = $permit;
         $data['permit_type'] = $permit_type;
-        $data['duration']    = $duration;
+        $data['duration']    = $renewal->days($permit) - 1;
+        $data['total_price'] = $renewal->total($permit);
 
         return view('renew.permit.form')->with($data);
     }
@@ -128,6 +129,7 @@ class RenewPermitController extends Controller
             abort(404);
         }
 
+        $renewal                    = app(PermitRenewal::class);
         $ref_no                     = Renew::refNo();
         $renew                      = new Renew;
         $renew->ref_no              = $ref_no;
@@ -135,8 +137,8 @@ class RenewPermitController extends Controller
         $renew->model_id            = $permit->id;
         $renew->type                = 'permit penjaja';
         $renew->old_expiration_date = $permit->tarikh_mula . ',' . $permit->tarikh_tamat;
-        $renew->new_expiration_date = $request->new_tarikh_mula . ',' . $request->new_tarikh_tamat;
-        $renew->total_price         = $permit->total_price;
+        $renew->new_expiration_date = $request->new_tarikh_mula . ',' . $renewal->endDate($permit, $request->new_tarikh_mula);
+        $renew->total_price         = $renewal->total($permit);
         $renew->status              = 'pending';
         $renew->payment_status      = 'pending';
         $renew->save();
@@ -169,6 +171,7 @@ class RenewPermitController extends Controller
         $permit_type = PermitType::find($permit->permit_type_id);
 
         $data['permit']      = $permit;
+        $data['renew']       = $renew;
         $data['permit_type'] = $permit_type;
         $data['banks']       = $obj;
         $data['ref_no']      = $ref_no;
@@ -188,7 +191,7 @@ class RenewPermitController extends Controller
         if (empty($permit)) {
             abort(404);
         }
-        $amount       = $permit->total_price;
+        $amount       = $renew->total_price;
         $randStr      = '70' . date('y') . strtotime('now') . rand(10, 99);
         $refNo        = 'LO' . $randStr;
         $vkey         = config('app.mpspay_vkey');
@@ -354,14 +357,17 @@ class RenewPermitController extends Controller
                             $hawker->notify(new SendRenewPermitCertificate($content1));
                         }
                     }
-                    $renew->status         = 'success';
-                    $renew->payment_status = 'success';
-                    $renew->save();
+                    if ($renew->payment_status != 'success') {
+                        $renew->status         = 'success';
+                        $renew->payment_status = 'success';
+                        $renew->save();
 
-                    $new_expiration_date  = explode(',', $renew->new_expiration_date);
-                    $permit->tarikh_mula  = $new_expiration_date[0];
-                    $permit->tarikh_tamat = $new_expiration_date[1];
-                    $permit->save();
+                        $new_expiration_date  = explode(',', $renew->new_expiration_date);
+                        $permit->tarikh_mula  = $new_expiration_date[0];
+                        $permit->tarikh_tamat = $new_expiration_date[1];
+                        $permit->total_price  = $renew->total_price;
+                        $permit->save();
+                    }
 
                     app(MpsRenewal::class)->send($payment);
                 } else {
@@ -386,7 +392,7 @@ class RenewPermitController extends Controller
         if (empty($permit)) {
             abort(404);
         }
-        $amount  = $permit->total_price;
+        $amount  = $renew->total_price;
         $randStr = '70' . date('y') . strtotime('now') . rand(10, 99);
         $refNo   = 'LO' . $randStr;
 
@@ -441,6 +447,7 @@ class RenewPermitController extends Controller
                     $new_expiration_date  = explode(',', $renew->new_expiration_date);
                     $permit->tarikh_mula  = $new_expiration_date[0];
                     $permit->tarikh_tamat = $new_expiration_date[1];
+                    $permit->total_price  = $renew->total_price;
                     $permit->save();
                 }
             } else {

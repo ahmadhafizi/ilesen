@@ -294,7 +294,7 @@
                         </tr>
                         <tr>
                             <td class="text-end" colspan=4><b>JUMLAH (RM)</b></td>
-                            <td class="text-end"><b>{{ number_format($permit->total_price, 2) }}</b></td>
+                            <td class="text-end"><b>{{ number_format($total_price, 2) }}</b></td>
                         </tr>
                     </table>
                 </div>
@@ -333,7 +333,7 @@
         <div class="col-12 col-md-8 offset-md-2">
             <div class="d-grid gap-2">
                 <button class="btn btn-primary btn-lg text-white fw-bold" type="submit">
-                    BUAT PEMBAYARAN <span class="badge bg-success">RM {{ $permit->total_price }}</span>
+                    BUAT PEMBAYARAN <span class="badge bg-success">RM {{ number_format($total_price, 2) }}</span>
                 </button>
             </div>
         </div>
