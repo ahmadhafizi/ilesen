@@ -289,6 +289,17 @@ Route::group(['middleware' => ['auth', 'verified']], function () {
             Route::post('change_zone', 'Officer\PermitController@changeZone');
         });
     });
+    Route::group(['middleware' => ['role:kewangan']], function () {
+        Route::prefix('kewangan')->group(function () {
+            Route::get('/', function () {
+                return redirect('kewangan/home');
+            });
+            Route::get('home', 'KewanganController@index');
+            Route::get('bayaran/data', 'KewanganController@getData');
+            Route::get('bayaran/{id}', 'KewanganController@detail')->where('id', '[0-9]+');
+            Route::post('bayaran/{id}/hantar', 'KewanganController@send')->where('id', '[0-9]+');
+        });
+    });
 });
 
 // Route::get('hafizi/index', 'HafiziController@index');

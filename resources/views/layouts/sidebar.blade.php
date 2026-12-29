@@ -215,5 +215,15 @@
             </a>
         </li>
         @endif
+        @if(Auth::user()->hasRole('kewangan'))
+        <li class="nav-item">
+            <a class="nav-link" href="{{ url('kewangan/home') }}">
+                <svg class="nav-icon">
+                    <use xlink:href="{{ asset('coreui/vendors/@coreui/icons/svg/free.svg#cil-apple') }}"></use>
+                </svg>
+                <span>Senarai Bayaran</span>
+            </a>
+        </li>
+        @endif
     </ul>
 </div>

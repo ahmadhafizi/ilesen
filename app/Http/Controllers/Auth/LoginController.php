@@ -54,6 +54,10 @@ class LoginController extends Controller
             Session::flash('icon', 'success');
             Session::flash('message', 'Logged In');
             return '/officer1/home';
+        } elseif (Auth::user()->hasRole('kewangan')) {
+            Session::flash('icon', 'success');
+            Session::flash('message', 'Logged In');
+            return '/kewangan/home';
         } else {
             return '/';
         }

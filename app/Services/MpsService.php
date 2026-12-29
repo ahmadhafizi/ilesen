@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Payment;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 abstract class MpsService
 {
@@ -13,13 +15,42 @@ abstract class MpsService
     protected const MAX_SSM      = 15;
     protected const RECEIPT_KEY  = 'L3S3NO32O2G_';
 
+    private $mock  = false;
+    private $error = null;
+
     public function enabled()
     {
-        return app()->environment('production');
+        return app()->environment('production') || $this->mock;
+    }
+
+    public function mockInLocal()
+    {
+        $this->mock = app()->environment('local');
+        return $this;
+    }
+
+    public function error()
+    {
+        return $this->error;
+    }
+
+    protected function failed(\Throwable $ex)
+    {
+        if ($ex instanceof LockTimeoutException) {
+            $this->error = 'Data lain sedang dihantar ke MPS. Sila cuba sebentar lagi.';
+        } elseif ($ex instanceof ModelNotFoundException) {
+            $this->error = 'Maklumat tidak lengkap dalam iLesen (' . class_basename($ex->getModel()) . ' tidak dijumpai).';
+        } else {
+            $this->error = 'Ralat sistem iLesen. Sila maklumkan kepada pembangun sistem.';
+        }
     }
 
     protected function post($endpoint, array $data, $ref_no, $multipart = false)
     {
+        if (!app()->environment('production')) {
+            return $this->mockResponse($endpoint, $data, $ref_no);
+        }
+
         $curl = curl_init();
         curl_setopt($curl, CURLOPT_URL, self::API_URL . $endpoint);
         curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
@@ -56,7 +87,39 @@ abstract class MpsService
             'somedata'    => $data,
         ]);
 
+        $this->error = $success ? null : $this->failureReason($result, $status, $error);
         return is_array($result) ? $result : [];
+    }
+
+    private function failureReason($result, $status, $error)
+    {
+        if ($error) {
+            return 'Tidak dapat menghubungi MPS: ' . $error;
+        }
+        $message = is_array($result) ? $this->text($result['message'] ?? '') : '';
+        return $message !== '' ? 'Jawapan MPS: ' . $message : 'MPS tidak memberi jawapan yang sah (HTTP ' . $status . ').';
+    }
+
+    private function mockResponse($endpoint, array $data, $ref_no)
+    {
+        $mock_error = config('app.mps_mock_error');
+        $result     = $mock_error ? ['status' => 'failed', 'message' => '[MOCK] ' . $mock_error] : [
+            'status'         => 'success',
+            'message'        => '[MOCK] Data is successfully saved.',
+            'noakaun'        => '99' . rand(100000, 999999),
+            'nobill'         => 'MOCK' . rand(1000, 9999),
+            'nofail'         => 'MOCK' . rand(1000, 9999),
+            'noakauncagaran' => '99' . rand(100000, 999999),
+        ];
+        unset($data['token']);
+        \Log::info('MPS API ' . basename($endpoint) . ' MOCK, tidak dihantar ke MPS', [
+            'application' => $ref_no,
+            'response'    => $result,
+            'somedata'    => $data,
+        ]);
+
+        $this->error = $mock_error ? $this->failureReason($result, 200, null) : null;
+        return $result;
     }
 
     protected function saveReceipt(Payment $payment, $account_no, $ref_no)

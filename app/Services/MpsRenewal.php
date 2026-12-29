@@ -36,6 +36,7 @@ class MpsRenewal extends MpsService
                 return $this->saveReceipt($payment, $record->account_no, $record->ref_no);
             });
         } catch (\Throwable $ex) {
+            $this->failed($ex);
             \Log::error('MPS API gagal', [
                 'payment' => $payment->ref_no,
                 'error'   => get_class($ex) . ': ' . $ex->getMessage(),

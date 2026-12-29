@@ -88,6 +88,7 @@ return [
 
     // Production
     'mpspay_url'                 => env('MPSPAY_URL', 'https://payment.mps.gov.my/'),
+    'mps_mock_error'             => env('MPS_MOCK_ERROR'),
     'mpspay_vkey'                => env('MPSPAY_VKEY', ''),
     'mpspay_merchant_id'         => env('MPSPAY_MERCHANT_ID', ''),
 

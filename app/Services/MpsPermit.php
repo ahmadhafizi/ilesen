@@ -134,6 +134,7 @@ class MpsPermit extends MpsService
                 return $this->sendCagaran($permit);
             });
         } catch (\Throwable $ex) {
+            $this->failed($ex);
             \Log::error('MPS API gagal', [
                 'permit' => $permit->ref_no,
                 'error'  => get_class($ex) . ': ' . $ex->getMessage(),

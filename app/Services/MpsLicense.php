@@ -56,6 +56,7 @@ class MpsLicense extends MpsService
                 return $this->saveReceipt($payment, $application->account_no, $application->ref_no);
             });
         } catch (\Throwable $ex) {
+            $this->failed($ex);
             \Log::error('MPS API gagal', [
                 'payment' => $payment->ref_no,
                 'error'   => get_class($ex) . ': ' . $ex->getMessage(),

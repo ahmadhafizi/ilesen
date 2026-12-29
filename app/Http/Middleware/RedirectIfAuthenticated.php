@@ -26,6 +26,8 @@ class RedirectIfAuthenticated
                 return redirect('/officer/home');
             } elseif (Auth::user()->hasRole('officer1')) {
                 return redirect('/officer1/home');
+            } elseif (Auth::user()->hasRole('kewangan')) {
+                return redirect('/kewangan/home');
             } else {
                 return redirect('/');
             }
