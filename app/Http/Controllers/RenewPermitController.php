@@ -9,6 +9,7 @@ use App\Models\Permit;
 use App\Models\PermitType;
 use App\Models\Renew;
 use App\Notifications\SendRenewPermitCertificate;
+use App\Services\MpsRenewal;
 use Carbon\Carbon;
 use DataTables;
 use DB;
@@ -362,10 +363,7 @@ class RenewPermitController extends Controller
                     $permit->tarikh_tamat = $new_expiration_date[1];
                     $permit->save();
 
-                    if (empty($permit->mps_status)) {
-                        // START MPS API SAVELESEN //
-                        // END MPS API SAVELESEN //
-                    }
+                    app(MpsRenewal::class)->send($payment);
                 } else {
                     $renew->payment_status = 'failed';
                     $renew->save();

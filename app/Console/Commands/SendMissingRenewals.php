@@ -4,30 +4,33 @@ namespace App\Console\Commands;
 
 use App\Models\Application;
 use App\Models\Payment;
+use App\Models\Permit;
 use App\Models\Renew;
 use App\Services\MpsRenewal;
 use Illuminate\Console\Command;
 
 class SendMissingRenewals extends Command
 {
-    protected $signature = 'mps:send-missing-renewals {--dry-run} {--limit=0} {--ref=}';
+    protected $signature = 'mps:send-missing-renewals {--permit} {--dry-run} {--limit=0} {--ref=}';
 
-    protected $description = 'Send receipts of paid licence renewals that are not yet in MPS';
+    protected $description = 'Send receipts of paid licence renewals (or permit renewals with --permit) that are not yet in MPS';
 
     public function handle(MpsRenewal $mps)
     {
         $limit    = (int) $this->option('limit');
+        $permit   = $this->option('permit');
         $payments = collect();
         $held     = 0;
 
-        $candidates = Payment::where('type', MpsRenewal::PAYMENT_TYPE)
+        $candidates = Payment::where('type', $permit ? MpsRenewal::PERMIT : MpsRenewal::LICENSE)
             ->where('status', 1)
             ->where(function ($query) {
                 $query->whereNull('mps_status')->orWhere('mps_status', '!=', 'success');
             })
-            ->when($this->option('ref'), function ($query, $ref) {
-                $renews = Renew::where('model_type', 'application')->where(function ($query) use ($ref) {
-                    $query->where('ref_no', $ref)->orWhereIn('model_id', Application::where('ref_no', $ref)->pluck('id'));
+            ->when($this->option('ref'), function ($query, $ref) use ($permit) {
+                $records = $permit ? Permit::where('ref_no', $ref)->pluck('id') : Application::where('ref_no', $ref)->pluck('id');
+                $renews  = Renew::where('model_type', $permit ? 'permit' : 'application')->where(function ($query) use ($ref, $records) {
+                    $query->where('ref_no', $ref)->orWhereIn('model_id', $records);
                 })->pluck('id');
                 $query->where(function ($query) use ($ref, $renews) {
                     $query->where('ref_no', $ref)->orWhereIn('model_id', $renews);
@@ -54,7 +57,7 @@ class SendMissingRenewals extends Command
 
         if ($this->option('dry-run')) {
             foreach ($payments as $payment) {
-                $this->line($this->name($mps, $payment) . ' | akaun ' . $mps->application($payment)->account_no . ' | RM' . $payment->amount);
+                $this->line($this->name($mps, $payment) . ' | akaun ' . $mps->record($payment)->account_no . ' | RM' . $payment->amount);
             }
             return 0;
         }
@@ -93,7 +96,7 @@ class SendMissingRenewals extends Command
 
     private function name(MpsRenewal $mps, Payment $payment)
     {
-        $application = $mps->application($payment);
-        return ($application ? $application->ref_no : '-') . ' | ' . $payment->ref_no;
+        $record = $mps->record($payment);
+        return ($record ? $record->ref_no : '-') . ' | ' . $payment->ref_no;
     }
 }

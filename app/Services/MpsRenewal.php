@@ -4,16 +4,18 @@ namespace App\Services;
 
 use App\Models\Application;
 use App\Models\Payment;
+use App\Models\Permit;
 use App\Models\Renew;
 use Illuminate\Support\Facades\Cache;
 
 class MpsRenewal extends MpsService
 {
-    public const PAYMENT_TYPE = 'pembaharuan lesen perniagaan';
+    public const LICENSE = 'pembaharuan lesen perniagaan';
+    public const PERMIT  = 'pembaharuan permit penjaja';
 
     public function send(Payment $payment)
     {
-        if (!$this->enabled() || $payment->type != self::PAYMENT_TYPE || $payment->status != 1) {
+        if (!$this->enabled() || !in_array($payment->type, [self::LICENSE, self::PERMIT]) || $payment->status != 1) {
             return false;
         }
 
@@ -30,8 +32,8 @@ class MpsRenewal extends MpsService
                     return false;
                 }
 
-                $application = $this->application($payment);
-                return $this->saveReceipt($payment, $application->account_no, $application->ref_no);
+                $record = $this->record($payment);
+                return $this->saveReceipt($payment, $record->account_no, $record->ref_no);
             });
         } catch (\Throwable $ex) {
             \Log::error('MPS API gagal', [
@@ -44,22 +46,38 @@ class MpsRenewal extends MpsService
 
     public function problem(Payment $payment)
     {
-        $application = $this->application($payment);
-        if (empty($application)) {
-            return 'Lesen tidak dijumpai';
+        $record = $this->record($payment);
+        $name   = $payment->type == self::PERMIT ? 'permit' : 'lesen';
+        if (empty($record)) {
+            return ucfirst($name) . ' tidak dijumpai';
         }
-        if (!preg_match('/^[1-9]\d{0,9}$/', (string) $application->account_no)) {
-            return 'No akaun lesen bukan dari MPS: ' . $application->account_no;
+        if (!preg_match('/^[1-9]\d{0,9}$/', (string) $record->account_no)) {
+            return 'No akaun ' . $name . ' bukan dari MPS: ' . $record->account_no;
         }
-        if ($application->mps_status != 'success') {
-            return 'Lesen belum dihantar ke MPS';
+        if ($record->mps_status != 'success') {
+            return ucfirst($name) . ' belum dihantar ke MPS';
         }
-        return null;
+        return $payment->type == self::PERMIT ? $this->permitProblem($record) : null;
     }
 
-    public function application(Payment $payment)
+    public function record(Payment $payment)
     {
-        $renew = Renew::where('id', $payment->model_id)->where('model_type', 'application')->first();
-        return $renew ? Application::find($renew->model_id) : null;
+        $permit = $payment->type == self::PERMIT;
+        $renew  = Renew::where('id', $payment->model_id)->where('model_type', $permit ? 'permit' : 'application')->first();
+        if (empty($renew)) {
+            return null;
+        }
+        return $permit ? Permit::find($renew->model_id) : Application::find($renew->model_id);
+    }
+
+    private function permitProblem(Permit $permit)
+    {
+        if ($permit->charge_cagaran > 0) {
+            return 'Bayaran termasuk cagaran RM' . $permit->charge_cagaran . ', sahkan dengan MPS';
+        }
+        if (Application::where('account_no', (string) $permit->account_no)->exists()) {
+            return 'No akaun ' . $permit->account_no . ' juga digunakan oleh satu lesen, sahkan dengan MPS';
+        }
+        return null;
     }
 }
