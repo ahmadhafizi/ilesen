@@ -25,6 +25,14 @@ class MpsAmendment extends MpsService
     private const TYPE_ACTIVITY = '3';
     private const TYPE_SIGN     = '4';
 
+    private $force = false;
+
+    public function force()
+    {
+        $this->force = true;
+        return $this;
+    }
+
     public function send(Payment $payment)
     {
         if (!$this->enabled() || $payment->type != self::PAYMENT_TYPE || $payment->status != 1) {
@@ -94,7 +102,7 @@ class MpsAmendment extends MpsService
             if (empty($sent_at)) {
                 return 'Tarikh lesen dihantar ke MPS tidak diketahui';
             }
-            if ($sent_at > $this->paidAt($payment) && $this->inLicense($amendment, $application)) {
+            if (!$this->force && $sent_at > $this->paidAt($payment) && $this->inLicense($amendment, $application)) {
                 return 'Lesen dihantar ke MPS selepas pindaan, mungkin sudah termasuk pindaan ini';
             }
         }

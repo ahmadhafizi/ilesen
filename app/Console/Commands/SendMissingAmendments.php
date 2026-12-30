@@ -6,16 +6,21 @@ use App\Models\Amendment;
 use App\Models\Application;
 use App\Models\Payment;
 use App\Services\MpsAmendment;
+use App\Services\MpsManualRecord;
 use Illuminate\Console\Command;
 
 class SendMissingAmendments extends Command
 {
-    protected $signature = 'mps:send-missing-amendments {--dry-run} {--limit=0} {--ref=}';
+    protected $signature = 'mps:send-missing-amendments {--dry-run} {--limit=0} {--ref=} {--force : Also send amendments held because the licence was sent later, and cancel their pending manual record}';
 
     protected $description = 'Send paid amendments (pindaan) that are not yet in MPS';
 
-    public function handle(MpsAmendment $mps)
+    public function handle(MpsAmendment $mps, MpsManualRecord $manual)
     {
+        $force = $this->option('force');
+        if ($force) {
+            $mps->force();
+        }
         $dry_run  = $this->option('dry-run');
         $limit    = (int) $this->option('limit');
         $payments = collect();
@@ -36,7 +41,11 @@ class SendMissingAmendments extends Command
                 continue;
             }
 
-            $problem = $mps->problem($payment);
+            $checked = clone $payment;
+            if ($force && $payment->mps_manual_status == MpsManualRecord::PENDING) {
+                $checked->mps_manual_status = null;
+            }
+            $problem = $mps->problem($checked);
             if ($problem) {
                 $held++;
                 $this->warn($this->name($payment) . ' | ' . $problem);
@@ -70,6 +79,9 @@ class SendMissingAmendments extends Command
         $failed   = 0;
         $in_a_row = 0;
         foreach ($payments as $payment) {
+            if ($force && $payment->mps_manual_status == MpsManualRecord::PENDING) {
+                $manual->cancel($payment);
+            }
             if ($mps->send($payment)) {
                 $sent++;
                 $in_a_row = 0;
