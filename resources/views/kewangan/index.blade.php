@@ -54,7 +54,7 @@
     @foreach(['semua' => 'Semua Bayaran', 'dihantar' => 'Sudah Dihantar ke MPS', 'belum' => 'Belum Dihantar ke MPS'] as $key => $label)
     @php
         $value = $key == 'semua' ? null : $key;
-        $query = http_build_query(array_filter(['status' => $value, 'jenis' => $jenis]));
+        $query = http_build_query(array_filter(['status' => $value, 'jenis' => $jenis, 'dari' => $dari, 'hingga' => $hingga]));
     @endphp
     <div class="col-12 col-md-4 mb-3">
         <a class="card shadow h-100 status-card status-{{ $key }} {{ $status === $value ? 'active' : '' }}" href="{{ url('kewangan/home') . ($query ? '?' . $query : '') }}" @if($status === $value) aria-current="true" @endif>
@@ -66,6 +66,24 @@
         </a>
     </div>
     @endforeach
+    <div class="col-12 col-md-4 mb-3">
+        <div class="input-group">
+            <label class="input-group-text" for="dari">Dari</label>
+            <input type="date" id="dari" class="form-control payment-date" value="{{ $dari }}">
+        </div>
+    </div>
+    <div class="col-12 col-md-4 mb-3">
+        <div class="input-group">
+            <label class="input-group-text" for="hingga">Hingga</label>
+            <input type="date" id="hingga" class="form-control payment-date" value="{{ $hingga }}">
+        </div>
+    </div>
+    <div class="col-12 col-md-4 mb-3 d-flex gap-2">
+        <button type="button" id="filter-date" class="btn btn-primary text-white flex-fill text-nowrap">Tapis Tarikh</button>
+        @if($dari || $hingga)
+        <button type="button" id="clear-date" class="btn btn-outline-secondary flex-fill text-nowrap">Kosongkan Tarikh</button>
+        @endif
+    </div>
     <div class="col-12 col-md-4 mb-3">
         <select id="status" class="form-select w-100 payment-filter" aria-label="Status MPS">
             <option value="">Semua Status MPS</option>
@@ -104,22 +122,39 @@
     $(document).ready(function(){
         var status = @json($status);
         var jenis = @json($jenis);
+        var dari = @json($dari);
+        var hingga = @json($hingga);
 
-        function pageUrl(path, search) {
+        function pageUrl(path, dates, search) {
             var params = new URLSearchParams();
             if ($('#status').val()) params.set('status', $('#status').val());
             if ($('#jenis').val()) params.set('jenis', $('#jenis').val());
+            if (dates[0]) params.set('dari', dates[0]);
+            if (dates[1]) params.set('hingga', dates[1]);
             if (search) params.set('cari', search);
             return path + (params.toString() ? '?' + params.toString() : '');
         }
 
-        $('.payment-filter').on('change', function () {
-            window.location.href = pageUrl('{{ url("kewangan/home") }}');
+        function reload(dates) {
+            window.location.href = pageUrl('{{ url("kewangan/home") }}', dates);
+        }
+
+        function reloadWithDates() {
+            reload([$('#dari').val(), $('#hingga').val()]);
+        }
+
+        $('.payment-filter').on('change', reloadWithDates);
+        $('#filter-date').on('click', reloadWithDates);
+        $('.payment-date').on('keydown', function (event) {
+            if (event.key === 'Enter') reloadWithDates();
+        });
+        $('#clear-date').on('click', function () {
+            reload([]);
         });
 
         $('#excel').on('click', function () {
             var button = $(this).prop('disabled', true).text('Sila tunggu...');
-            fetch(pageUrl('{{ url("kewangan/bayaran/excel") }}', table.search())).then(function (response) {
+            fetch(pageUrl('{{ url("kewangan/bayaran/excel") }}', [dari, hingga], table.search())).then(function (response) {
                 var name = (response.headers.get('Content-Disposition') || '').match(/filename="?([^";]+\.xlsx)/);
                 if (!response.ok || !name) throw new Error();
                 return response.blob().then(function (blob) {
@@ -151,6 +186,8 @@
                 data: function (data) {
                     data.status = status;
                     data.jenis = jenis;
+                    data.dari = dari;
+                    data.hingga = hingga;
                 },
             },
             columns: [

@@ -39,10 +39,11 @@ class KewanganController extends Controller
         $types  = $this->paid()->distinct()->orderBy('type')->pluck('type');
         $jenis  = $types->contains($request->jenis) ? $request->jenis : null;
         $status = in_array($request->status, ['dihantar', 'belum']) ? $request->status : null;
+        $dates  = $this->dates($request);
 
         $totals = [];
         foreach (['semua' => null, 'dihantar' => 'dihantar', 'belum' => 'belum'] as $key => $value) {
-            $query        = $this->filtered($jenis, $value);
+            $query        = $this->filtered($jenis, $value, $dates);
             $totals[$key] = ['count' => (clone $query)->count(), 'amount' => $query->sum('amount')];
         }
 
@@ -52,13 +53,15 @@ class KewanganController extends Controller
             }),
             'jenis'  => $jenis,
             'status' => $status,
+            'dari'   => $dates[0],
+            'hingga' => $dates[1],
             'totals' => $totals,
         ]);
     }
 
     public function getData(Request $request, MpsPaymentSender $sender, MpsManualRecord $manual)
     {
-        $query = $this->filtered($request->jenis, $request->status)->orderBy('transaction_time', 'desc')->orderBy('id', 'desc');
+        $query = $this->filtered($request->jenis, $request->status, $this->dates($request))->orderBy('transaction_time', 'desc')->orderBy('id', 'desc');
 
         return DataTables::eloquent($query)
             ->addIndexColumn()
@@ -106,7 +109,8 @@ class KewanganController extends Controller
     public function export(Request $request, MpsPaymentSender $sender)
     {
         set_time_limit(300);
-        $query = $this->filtered($request->jenis, $request->status);
+        $dates = $this->dates($request);
+        $query = $this->filtered($request->jenis, $request->status, $dates);
         $this->search($query, $request->cari);
 
         $columns = [
@@ -144,7 +148,7 @@ class KewanganController extends Controller
             $file->add($values);
         }
 
-        return response()->download($file->save(), 'senarai-bayaran-' . date('Y-m-d-His') . '.xlsx', [
+        return response()->download($file->save(), 'senarai-bayaran-' . $this->period($dates) . date('Y-m-d-His') . '.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ])->deleteFileAfterSend();
     }
@@ -203,11 +207,32 @@ class KewanganController extends Controller
         return Payment::where('status', 1);
     }
 
-    private function filtered($jenis, $status)
+    private function dates(Request $request)
+    {
+        $dates = array_map(function ($value) {
+            $date = is_string($value) ? \DateTime::createFromFormat('!Y-m-d', $value) : false;
+            return $date && $date->format('Y-m-d') === $value ? $value : null;
+        }, [$request->dari, $request->hingga]);
+
+        return $dates[0] && $dates[1] && $dates[0] > $dates[1] ? array_reverse($dates) : $dates;
+    }
+
+    private function period(array $dates)
+    {
+        return ($dates[0] ? 'dari-' . $dates[0] . '-' : '') . ($dates[1] ? 'hingga-' . $dates[1] . '-' : '');
+    }
+
+    private function filtered($jenis, $status, array $dates)
     {
         return $this->paid()
             ->when($jenis, function ($query, $jenis) {
                 $query->where('type', $jenis);
+            })
+            ->when($dates[0], function ($query, $date) {
+                $query->whereRaw("LEFT(REPLACE(transaction_time, '-', ''), 8) >= ?", [str_replace('-', '', $date)]);
+            })
+            ->when($dates[1], function ($query, $date) {
+                $query->whereRaw("LEFT(REPLACE(transaction_time, '-', ''), 8) <= ?", [str_replace('-', '', $date)]);
             })
             ->when($status == 'dihantar', function ($query) {
                 $query->where('mps_status', 'success');
