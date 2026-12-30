@@ -89,6 +89,7 @@
             <option value="">Semua Status MPS</option>
             <option value="dihantar" {{ $status === 'dihantar' ? 'selected' : '' }}>Sudah Dihantar ke MPS</option>
             <option value="belum" {{ $status === 'belum' ? 'selected' : '' }}>Belum Dihantar ke MPS</option>
+            <option value="menunggu" {{ $status === 'menunggu' ? 'selected' : '' }}>Menunggu MPS (Rekod Manual)</option>
         </select>
     </div>
     <div class="col-12 col-md-4 mb-3">

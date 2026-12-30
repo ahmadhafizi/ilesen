@@ -38,7 +38,7 @@ class KewanganController extends Controller
     {
         $types  = $this->paid()->distinct()->orderBy('type')->pluck('type');
         $jenis  = $types->contains($request->jenis) ? $request->jenis : null;
-        $status = in_array($request->status, ['dihantar', 'belum']) ? $request->status : null;
+        $status = in_array($request->status, ['dihantar', 'belum', 'menunggu']) ? $request->status : null;
         $dates  = $this->dates($request);
 
         $totals = [];
@@ -236,6 +236,9 @@ class KewanganController extends Controller
             })
             ->when($status == 'dihantar', function ($query) {
                 $query->where('mps_status', 'success');
+            })
+            ->when($status == 'menunggu', function ($query) {
+                $query->where('mps_manual_status', MpsManualRecord::PENDING);
             })
             ->when($status == 'belum', function ($query) {
                 $query->where(function ($query) {
