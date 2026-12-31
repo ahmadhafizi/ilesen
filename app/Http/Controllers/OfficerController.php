@@ -936,7 +936,7 @@ class OfficerController extends Controller
         $requestor = Requestor::where('application_id', $application->id)->first();
 
         $application->license_name    = 'LESEN PERNIAGAAN';
-        $application->expiration_date = '2027-12-31';
+        $application->expiration_date = max(date('Y'), date('Y', strtotime($application->expiration_date))) . '-12-31';
         $application->save();
 
         $sid    = config('app.twilio_sid');
