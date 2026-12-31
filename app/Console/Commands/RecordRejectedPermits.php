@@ -73,7 +73,7 @@ class RecordRejectedPermits extends Command
         return $failed ? 1 : 0;
     }
 
-    private function payments($confirm)
+    protected function payments($confirm)
     {
         return Payment::where('type', MpsPermit::PROCESSING)
             ->where('status', 1)
@@ -97,7 +97,7 @@ class RecordRejectedPermits extends Command
             ->get();
     }
 
-    private function name(Payment $payment)
+    protected function name(Payment $payment)
     {
         return date('d-m-Y', strtotime($payment->transaction_time)) . ' | ' . $payment->ref_no . ' | RM' . $payment->amount;
     }
