@@ -13,6 +13,7 @@ use App\Models\Representative;
 use App\Models\Requestor;
 use App\Models\StoreSign;
 use App\Notifications\SendAmendmentCertificate;
+use App\Services\CheckoutDetails;
 use App\Services\MpsAmendment;
 use DataTables;
 use DB;
@@ -478,7 +479,7 @@ class AmendmentController extends Controller
         $data['ref_no']      = $ref_no;
         $data['test']        = 0;
         $data['action']      = url('pindaan/payment/proceed') . '/' . $ref_no;
-        return view('amendment.payment.checkout')->with($data);
+        return view('amendment.payment.checkout')->with($data)->with(app(CheckoutDetails::class)->amendment($amendment, $application));
     }
 
     public function proceed1(Request $request, $ref_no)
@@ -554,6 +555,27 @@ class AmendmentController extends Controller
         }
         $data['payment'] = $payment;
         return view('amendment.payment.receipt')->with($data);
+    }
+
+    private function completeAmendment($amendment_id)
+    {
+        return DB::transaction(function () use ($amendment_id) {
+            $amendment = Amendment::lockForUpdate()->find($amendment_id);
+            if ($amendment->payment_status != 'pending') {
+                return false;
+            }
+
+            $this->processAmendment($amendment->application_id, $amendment->id);
+            $amendment->status         = 'success';
+            $amendment->payment_status = 'success';
+            $amendment->save();
+
+            $application              = Application::find($amendment->application_id);
+            $application->total_price = $application->total_price + AmendmentItem::where('amendment_id', $amendment->id)
+                ->whereIn('type', ['activity', 'store_sign', 'kakilima'])->sum('total_price');
+            $application->save();
+            return true;
+        });
     }
 
     public function processAmendment($application_id, $amendment_id)
@@ -844,8 +866,7 @@ class AmendmentController extends Controller
                     if (empty($amendment)) {
                         abort(404);
                     }
-                    if ($amendment->payment_status == 'pending') {
-                        $this->processAmendment($application->id, $amendment->id);
+                    if ($this->completeAmendment($amendment->id)) {
                         $sid    = config('app.twilio_sid');
                         $token  = config('app.twilio_token');
                         $twilio = new Twilio($sid, $token);
@@ -884,17 +905,7 @@ class AmendmentController extends Controller
                             $representative->notify(new SendAmendmentCertificate($content2));
                         }
                     }
-                    $amendment->status         = 'success';
-                    $amendment->payment_status = 'success';
-                    $amendment->save();
-                    $application->total_price = $application->total_price + $amendment->subtotal_price;
-                    $application->save();
-
                     app(MpsAmendment::class)->send($payment);
-                } else {
-                    $application                 = Application::find($payment->application_id);
-                    $application->payment_status = 'failed';
-                    $application->save();
                 }
             }
         } else {

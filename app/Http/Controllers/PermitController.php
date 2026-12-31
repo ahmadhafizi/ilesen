@@ -15,6 +15,7 @@ use App\Models\PermitType;
 use App\Models\User;
 use App\Notifications\SendPermitCertificate;
 use App\Notifications\SendPermitProcessing;
+use App\Services\CheckoutDetails;
 use App\Services\MpsPermit;
 use Barryvdh\DomPDF\Facade\Pdf;
 use DB;
@@ -1018,7 +1019,7 @@ class PermitController extends Controller
         $data['ref_no']      = $ref_no;
         $data['test']        = 0;
         $data['action']      = url('permit/permohonan/payment/processing/proceed') . '/' . $ref_no;
-        return view('permit.payment.checkout')->with($data);
+        return view('permit.payment.checkout')->with($data)->with(app(CheckoutDetails::class)->permit($permit, $permit_type));
     }
 
     public function proceedProcessing(Request $request, $ref_no)
@@ -1224,7 +1225,7 @@ class PermitController extends Controller
         $data['ref_no']      = $ref_no;
         $data['test']        = 0;
         $data['action']      = url('permit/permohonan/payment/complete/proceed') . '/' . $ref_no;
-        return view('permit.payment.checkout')->with($data);
+        return view('permit.payment.checkout')->with($data)->with(app(CheckoutDetails::class)->permit($permit, $permit_type));
     }
 
     public function proceedComplete(Request $request, $ref_no)
@@ -1481,7 +1482,7 @@ class PermitController extends Controller
         $data['ref_no']      = $ref_no;
         $data['test']        = 1;
         $data['action']      = url('permit/permohonan/payment/processing/proceed') . '/' . $ref_no;
-        return view('permit.payment.checkout')->with($data);
+        return view('permit.payment.checkout')->with($data)->with(app(CheckoutDetails::class)->permit($permit, $permit_type));
     }
 
     public function proceedProcessing1(Request $request, $ref_no)
@@ -1566,7 +1567,7 @@ class PermitController extends Controller
         $data['ref_no']      = $ref_no;
         $data['test']        = 1;
         $data['action']      = url('permit/permohonan/payment/complete/proceed') . '/' . $ref_no;
-        return view('permit.payment.checkout')->with($data);
+        return view('permit.payment.checkout')->with($data)->with(app(CheckoutDetails::class)->permit($permit, $permit_type));
     }
 
     public function proceedComplete1(Request $request, $ref_no)

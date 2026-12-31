@@ -114,8 +114,6 @@
                                 @endif
                             </div>
                             <dl class="row mb-2">
-                                <dt class="col-12 col-md-3">No. Rujukan</dt>
-                                <dd class="col-12 col-md-9">{{ $item->ref_no }}</dd>
                                 @if($item->ssm_no)
                                 <dt class="col-12 col-md-3">No. SSM</dt>
                                 <dd class="col-12 col-md-9">{{ $item->ssm_no }}</dd>

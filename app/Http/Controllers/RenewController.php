@@ -12,6 +12,7 @@ use App\Models\Representative;
 use App\Models\Requestor;
 use App\Models\StoreSign;
 use App\Notifications\SendRenewCertificate;
+use App\Services\CheckoutDetails;
 use App\Services\MpsRenewal;
 use DataTables;
 use DB;
@@ -167,6 +168,7 @@ class RenewController extends Controller
             } else {
                 $data['amount'] = $application->total_price - $data['processing_charge'];
             }
+            $data = array_merge($data, app(CheckoutDetails::class)->licenseRenewal($renew, $application, !empty($data['extension'])));
         }
 
         $data['banks']  = $obj;
@@ -375,9 +377,6 @@ class RenewController extends Controller
                     $application->save();
 
                     app(MpsRenewal::class)->send($payment);
-                } else {
-                    $renew->payment_status = 'failed';
-                    $renew->save();
                 }
             }
         } else {

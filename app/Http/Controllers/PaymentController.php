@@ -16,6 +16,7 @@ use App\Notifications\SendCertificate;
 use App\Notifications\SendPaylater;
 use App\Notifications\SendUpdatedCertificate;
 use App\Notifications\SendUpdatedPermit;
+use App\Services\CheckoutDetails;
 use App\Services\MpsLicense;
 use Illuminate\Http\Request;
 use Session;
@@ -89,7 +90,7 @@ class PaymentController extends Controller
         $data['ref_no']           = $ref_no;
         $data['test']             = 0;
         $data['action']           = url('payment/proceed') . '/' . $ref_no;
-        return view('payment.checkout')->with($data);
+        return view('payment.checkout')->with($data)->with(app(CheckoutDetails::class)->license($application));
     }
 
     public function proceed(Request $request, $ref_no)
@@ -351,10 +352,6 @@ class PaymentController extends Controller
                     $application->save();
 
                     app(MpsLicense::class)->send($payment);
-                } else {
-                    $application                 = Application::find($payment->application_id);
-                    $application->payment_status = 'failed';
-                    $application->save();
                 }
             }
         } else {

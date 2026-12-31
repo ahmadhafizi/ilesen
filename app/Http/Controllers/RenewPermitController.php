@@ -9,6 +9,7 @@ use App\Models\Permit;
 use App\Models\PermitType;
 use App\Models\Renew;
 use App\Notifications\SendRenewPermitCertificate;
+use App\Services\CheckoutDetails;
 use App\Services\MpsRenewal;
 use App\Services\PermitRenewal;
 use DataTables;
@@ -178,7 +179,7 @@ class RenewPermitController extends Controller
         $data['test']        = 0;
         $data['action']      = url('permit/pembaharuan/payment/proceed') . '/' . $ref_no;
 
-        return view('renew.permit.payment.checkout')->with($data);
+        return view('renew.permit.payment.checkout')->with($data)->with(app(CheckoutDetails::class)->permitRenewal($renew, $permit, $permit_type));
     }
 
     public function proceed(Request $request, $ref_no)
@@ -370,9 +371,6 @@ class RenewPermitController extends Controller
                     }
 
                     app(MpsRenewal::class)->send($payment);
-                } else {
-                    $renew->payment_status = 'failed';
-                    $renew->save();
                 }
             }
         } else {
