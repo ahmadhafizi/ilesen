@@ -113,6 +113,16 @@
                             <td class="text-end">{{ number_format($extension_amount, 2) }}</td>
                         </tr>
                         @endif
+                        @if(!empty($penalty))
+                        <tr>
+                            <td class="text-end">Jumlah Aktiviti &amp; Papan Tanda</td>
+                            <td class="text-end">{{ number_format($amount - $penalty, 2) }}</td>
+                        </tr>
+                        <tr>
+                            <td class="text-end">Caj Denda Lewat (10%)</td>
+                            <td class="text-end">{{ number_format($penalty, 2) }}</td>
+                        </tr>
+                        @endif
                         <tr class="fw-bold" style="font-size: 110%">
                             <td class="text-end">JUMLAH</td>
                             <td class="text-end text-success">{{ number_format($amount, 2) }}</td>

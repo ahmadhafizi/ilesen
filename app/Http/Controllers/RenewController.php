@@ -29,6 +29,8 @@ class RenewController extends Controller
     public const EXTENSION_RATE         = 0.3;
     public const EXTENSION_MONTHS       = 6;
     public const EXTENSION_OPENS_DAYS   = 60;
+    public const PENALTY_RATE           = 0.1;
+    public const RENEWAL_OPENS_DAYS     = 60;
 
     public function index(Request $request)
     {
@@ -76,10 +78,10 @@ class RenewController extends Controller
                 if ($this->isTemporary($data)) {
                     return $this->extensionButton($data);
                 }
-                if (date('Y', strtotime($data->expiration_date)) == date('Y')) {
+                if ($this->canRenew($data)) {
                     return '<div class="d-grid gap-2"><a class="btn btn-success text-white btn-sm" href="' . url('pembaharuan/application/detail') . '/' . $data->ref_no . '/edit' . '">Buat Pembaharuan</a></div>';
                 } else {
-                    return '<span class="badge bg-success text-white">Lesen Telah Diperbaharui</span>';
+                    return '<span class="badge bg-success text-white text-wrap">Lesen sah sehingga ' . date('d-m-Y', strtotime($data->expiration_date)) . '. Pembaharuan dibuka pada ' . date('d-m-Y', $this->renewalOpensAt($data)) . '</span>';
                 }
             })
             ->rawColumns(['company', 'address', 'detail'])
@@ -95,9 +97,13 @@ class RenewController extends Controller
         if ($this->isTemporary($application)) {
             return redirect(url('lanjut-tempoh/application/detail/' . $application->ref_no . '/edit'));
         }
+        if (!$this->canRenew($application)) {
+            return $this->renewalNotOpen($application);
+        }
         $data                = $this->formData($application);
         $data['form_action'] = url('pembaharuan/application/detail/' . $application->ref_no . '/update');
-        $data['amount']      = $application->total_price - $data['processing_charge'];
+        $data['penalty']     = $this->penalty($application);
+        $data['amount']      = $this->renewalAmount($application) + $data['penalty'];
         return view('renew.form')->with($data);
     }
 
@@ -109,6 +115,9 @@ class RenewController extends Controller
         }
         if ($this->isTemporary($application)) {
             return redirect(url('lanjut-tempoh/application/detail/' . $application->ref_no . '/edit'));
+        }
+        if (!$this->canRenew($application)) {
+            return $this->renewalNotOpen($application);
         }
         $this->saveApplicantDetails($request, $application);
 
@@ -160,13 +169,17 @@ class RenewController extends Controller
                 Session::flash('message', 'Lesen Perniagaan Sementara tidak boleh diperbaharui. Sila gunakan Lanjut Tempoh Lesen Sementara.');
                 return redirect(url('lanjut-tempoh'));
             }
+            if ($renew->type != self::EXTENSION_TYPE && !$this->canRenew($application)) {
+                return $this->renewalNotOpen($application);
+            }
             $data = array_merge($data ?? [], $this->licenseItems($application));
             $data['application'] = $application;
             if ($renew->type == self::EXTENSION_TYPE) {
                 $data['extension'] = true;
                 $data['amount']    = $renew->total_price;
             } else {
-                $data['amount'] = $application->total_price - $data['processing_charge'];
+                $data['penalty'] = $this->penalty($application);
+                $data['amount']  = $this->renewalAmount($application) + $data['penalty'];
             }
             $data = array_merge($data, app(CheckoutDetails::class)->licenseRenewal($renew, $application, !empty($data['extension'])));
         }
@@ -188,6 +201,7 @@ class RenewController extends Controller
         if (empty($application)) {
             abort(404);
         }
+        $penalty = 0;
         if ($renew->type == self::EXTENSION_TYPE) {
             if (!$this->isTemporary($application)) {
                 abort(404);
@@ -199,7 +213,11 @@ class RenewController extends Controller
                 Session::flash('message', 'Lesen Perniagaan Sementara tidak boleh diperbaharui. Sila gunakan Lanjut Tempoh Lesen Sementara.');
                 return redirect(url('lanjut-tempoh'));
             }
-            $amount = $application->total_price - $this->processingCharge($application);
+            if (!$this->canRenew($application)) {
+                return $this->renewalNotOpen($application);
+            }
+            $penalty = $this->penalty($application);
+            $amount  = round($this->renewalAmount($application) + $penalty, 2);
         }
         $randStr      = '60' . date('y') . strtotime('now') . rand(10, 99);
         $refNo        = 'LO' . $randStr;
@@ -263,6 +281,9 @@ class RenewController extends Controller
         $payment->amount     = $amount;
         $payment->channel    = $request->bank_channel;
         $payment->status     = 0;
+        if ($penalty > 0) {
+            $payment->penalty = $penalty;
+        }
         $payment->save();
 
         if (payment_bypassed()) {
@@ -527,6 +548,37 @@ class RenewController extends Controller
             return '<div class="d-grid gap-2"><a class="btn btn-success text-white btn-sm" href="' . url('lanjut-tempoh/application/detail/' . $application->ref_no . '/edit') . '">Lanjut Tempoh</a></div>';
         }
         return '<span class="badge bg-secondary text-white text-wrap">Lanjut tempoh dibuka pada ' . date('d-m-Y', $this->extensionOpensAt($application)) . '</span>';
+    }
+
+    protected function renewalOpensAt($application)
+    {
+        return strtotime('-' . self::RENEWAL_OPENS_DAYS . ' days', strtotime($application->expiration_date));
+    }
+
+    protected function canRenew($application)
+    {
+        return strtotime('today') >= $this->renewalOpensAt($application);
+    }
+
+    private function renewalNotOpen($application)
+    {
+        Session::flash('icon', 'info');
+        Session::flash('message', 'Lesen ini sah sehingga ' . date('d-m-Y', strtotime($application->expiration_date)) . '. Pembaharuan boleh dibuat mulai ' . date('d-m-Y', $this->renewalOpensAt($application)) . '.');
+        return redirect(url('pembaharuan'));
+    }
+
+    protected function renewalAmount($application)
+    {
+        return $application->total_price - $this->processingCharge($application);
+    }
+
+    protected function penalty($application)
+    {
+        $expires_at = strtotime($application->expiration_date);
+        if ($this->isTemporary($application) || !$expires_at || $expires_at >= strtotime('today')) {
+            return 0;
+        }
+        return round($this->renewalAmount($application) * self::PENALTY_RATE, 2);
     }
 
     protected function processingCharge($application)

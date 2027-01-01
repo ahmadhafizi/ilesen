@@ -30,6 +30,12 @@
                     <dt>Payment For</dt>
                     <dd>{{ $payment->title() }}</dd>
                 </div>
+                @if($payment->penalty > 0)
+                <div>
+                    <dt>Caj Denda Lewat (10%)</dt>
+                    <dd>RM{{ number_format($payment->penalty, 2) }} (termasuk dalam jumlah)</dd>
+                </div>
+                @endif
                 <div>
                     <dt>Reference Number</dt>
                     <dd>{{ $payment->ref_no }}</dd>
